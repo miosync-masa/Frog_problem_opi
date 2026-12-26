@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.partial
+.venv/
+v061/*.npz
+v08/shapes/

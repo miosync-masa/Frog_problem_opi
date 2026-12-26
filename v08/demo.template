@@ -1,0 +1,45 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlexStudy 0.8 ｜ 充填率と重力</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;background:#f3f6f6;color:#193348;max-width:1120px;padding:24px;font:16px/1.65 system-ui,sans-serif}header{font-weight:bold;color:#087d74;letter-spacing:1px}h1{font-size:clamp(21px,4vw,32px);line-height:1.3;margin:14px 0}h2{font-size:17px;margin:0}button,select{font:inherit;color:inherit;background:white;border:1px solid #b9c8d0;border-radius:8px;padding:5px 12px;cursor:pointer}button[aria-pressed=true]{color:white;background:#105d61;border-color:#105d61}#buttons{display:flex;gap:6px;flex-wrap:wrap}.control{display:flex;align-items:center;gap:14px;margin:15px 0;flex-wrap:wrap}input{flex:1;min-width:120px;accent-color:#007d77}output{font-weight:700;font-size:22px;min-width:65px}article,.read{background:white;border:1px solid #dde5e7;border-radius:15px;padding:18px}.plots,.metrics{display:grid;grid-template-columns:42fr 58fr;gap:12px;margin:14px 0}.metrics{grid-template-columns:repeat(4,1fr)}.read{padding:12px 17px;font-size:14px}.read b{display:block;font-size:23px;color:#0c6664;font-variant-numeric:tabular-nums}svg{width:100%;display:block;max-height:340px}#chart{cursor:crosshair;touch-action:pan-y}small,.note{color:#526875;font-size:13px}#min{background:#e3f1ed;padding:12px 16px;border-radius:9px;margin:10px 0}article label{display:inline-block;margin-top:9px;font-size:14px}#m{font-size:14px}p{margin:9px 0}#jump{font-size:14px;margin-top:5px} @media(max-width:760px){body{padding:13px}.plots{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}.read{padding:9px}.read b{font-size:19px}article{padding:13px}#buttons button{font-size:14px;padding:6px 10px}#shape{max-height:243px}}
+</style><header>MIOSYNC　/　FlexStudy 0.8</header>
+<h1>中身を増やすと、どれだけ下がる？</h1>
+<div id="buttons"></div><div class="control"><label for="f">充填率</label><input id="f" type="range" min="60" max="140" value="95"><output id="val"></output></div>
+<div class="metrics"><div class="read">先端の下がり<b id="t"></b></div><div class="read">重心の下がり<b id="c"></b></div><div class="read">張力ゼロの膜の割合<b id="s"></b></div><div class="read">平均張力<b id="u"></b></div></div>
+<div class="plots"><article><h2>立位の断面　↓ 重力方向</h2><svg id="shape" viewBox="0 0 255 250" aria-label="断面の外形"></svg><small>破線は同じ充填率の0G形状。左端が固定した胸壁、オレンジの点が先端。縦横は等倍。</small></article>
+<article><h2>充填率と変形の関係</h2><label>縦軸 <select id="m"><option value="t">先端の下がり (mm)</option><option value="c">重心の下がり (mm)</option><option value="s">張力ゼロの膜 (%)</option><option value="u">平均張力 (N/m)</option></select></label> <label><input id="zoom" type="checkbox">85〜115%を拡大</label>
+<svg id="chart" viewBox="0 0 475 263" aria-label="計算値の曲線"></svg><small>グラフをタップして充填率を選択。拡大時は縦軸も自動調整。</small></article></div>
+<label><input type="checkbox" id="taut"> 膜の全区間に張力がある場合に絞って最小値を探す</label>
+<div id="min" aria-live="polite"></div><button id="jump">先端の下がりが最小の点を見る</button>
+<p class="note">半径70 mmの半円を基準に、奥行きを変えて断面積を60〜140%に設定。皮膚の自然長と胸壁の固定幅は一定。全64区間のうち張力が10⁻⁶ N/m未満の区間を緩みとして集計。最小値は常に全81点を対象に判定。</p>
+<p class="note">静的な2次元有限要素モデル（812要素）。材料と形状は仮定値。皮膚のしわ、時間経過や加齢の変化を予測するものではありません。</p>
+<script>
+const data=DATAHERE;
+const $=id=>document.getElementById(id),gNames=['0G','月  1/6 G','火星  0.38 G','地球  1G','2G'];let g=1,low=60,high=140,opt=null;
+gNames.forEach((name,i)=>{let b=document.createElement('button');b.textContent=name;b.onclick=()=>{g=i;draw()};$('buttons').appendChild(b)});
+function label(x,y,t,align='middle'){return '<text x="'+x+'" y="'+y+'" text-anchor="'+align+'" fill="#465e70" font-size="13">'+t+'</text>'}
+function draw(){
+ [...$('buttons').children].forEach((b,i)=>b.setAttribute('aria-pressed',g===i));
+ let f=+$('f').value,r=data[f-60][g],key=$('m').value;$('val').textContent=f+'%';
+ for(let k of ['t','c','s','u']) $(k).textContent=r[k].toFixed(k==='s'?1:2)+({t:' mm',c:' mm',s:'%',u:' N/m'}[k]);
+ let points=a=>a.map(([x,y])=>[42+x*1.55,119+y*1.55].join(',')).join(' ');
+ let [px,py]=r.a[32];
+ $('shape').innerHTML='<path d="M42 10V228" stroke="#233f55" stroke-width="5"/><polygon points="'+points(r.a)+'" fill="#a0ded3" stroke="#086d68" stroke-width="1.9"/><polyline points="'+points(data[f-60][0].a)+'" fill="none" stroke="#425c79" stroke-width="1.5" stroke-dasharray="4 3"/><circle cx="'+(42+px*1.55)+'" cy="'+(119+py*1.55)+'" r="4" fill="#cd5125"/><path d="M154 238h31" stroke="#193348" stroke-width="2"/>'+label(190,242,'20 mm','start');
+ low=$('zoom').checked?85:60;high=$('zoom').checked?115:140;
+ let vals=data.slice(low-60,high-59).map(row=>row[g][key]),min=$('zoom').checked?Math.min(...vals):0,max=Math.max(...vals),span=max-min||1;
+ if(max==min){min=Math.max(0,min-1);max=min+1}
+ const X=v=>52+(v-low)*404/(high-low),Y=v=>214-(v-min)*193/(max-min);
+ let html='';
+ for(let i=0;i<=4;i++){let v=min+(max-min)*i/4;html+=label(45,Y(v)+4,v.toFixed(span<4?2:1),'end')+'<path d="M52 '+Y(v)+'h404" stroke="#dce6e9"/>'}
+ for(let v=low;v<=high;v+=low==85?5:10)html+=label(X(v),236,v);
+ html+=label(254,259,'充填率 (%)')+'<polyline points="'+vals.map((v,i)=>X(low+i)+','+Y(v)).join(' ')+'" fill="none" stroke="#00776c" stroke-width="3"/>';
+ if(f>=low&&f<=high)html+='<circle cx="'+X(f)+'" cy="'+Y(r[key])+'" r="5" fill="#c84f23"/>';
+ $('chart').innerHTML=html;
+ const list=data.map((row,i)=>({...row[g],f:i+60})).filter(v=>!$('taut').checked||v.s===0).sort((a,b)=>a.t-b.t); opt=list[0];
+ $('min').textContent=opt?(g===0?'0Gでは対象の全点で変位が0 mmです。':'先端の下がりが最小の点　'+opt.f+'%  ／  '+opt.t.toFixed(2)+' mm　（対象 '+list.length+' 点）'):'対象なし';
+ $('jump').disabled=!opt||g===0;
+}
+$('chart').onclick=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('chart').getScreenCTM().inverse());$('f').value=Math.max(low,Math.min(high,Math.round(low+(high-low)*(p.x-52)/404)));draw()};
+$('jump').onclick=()=>{$('f').value=opt.f;$('zoom').checked=false;draw()};
+$('zoom').onchange=()=>{if($('zoom').checked)$('f').value=Math.max(85,Math.min(115,+$('f').value));draw()};
+$('f').oninput=()=>{if(+$('f').value<85||+$('f').value>115)$('zoom').checked=false;draw()};$('m').onchange=$('taut').onchange=draw;draw()
+</script></html>

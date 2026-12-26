@@ -1,0 +1,10 @@
+# FlexStudy 0.6.1
+Run in this directory with Python, NumPy, SciPy, pandas and Matplotlib:
+python check.py
+python calc.py
+python plot.py
+The last step uses a Japanese font. Adjust the font path and figure output path if needed. model.py is the original v0.6 solver. check.py uses it with 3 workers. For low memory change Pool(3) to Pool(1). The arc fields are provided so that the last two steps can run without repeating the solves.
+
+Plane stress, linear harmonic response. R=70 mm, thickness 65 mm, density 1000 kg/m3, 1/4 kPa interior phases (1 kPa and 4 kPa), outer 5% radial layer 4 kPa, common loss factor 0.1. Upper stiffness phase occupies 50% of interior area on the base or tip side. A 0.1 mm vertical base amplitude is prescribed. The primary comparison uses r=5/6. res*.csv includes 3 Hz and r=1.3 as additional outputs. n is the grid parameter, 4 n^2 triangles. Each .npz stores p (m), u (complex displacement / prescribed amplitude) and forcing frequency f (Hz) for r=5/6.
+
+results.csv: phi=0.5, f/f1=5/6. Angle from lower fixed endpoint toward tip at 90 degrees. lag is tip lag in degrees with respect to the 30 degree point, absolute vertical displacements, ms is equivalent delay for this sinusoid only. step is half the angular span of the curvature stencil (degrees). k15 and k45 are amplitudes of linearized curvature change at fixed angles (1/m). peak is the highest sample in the lower quadrant excluding both endpoints, with spacing equal to step. lowerRMS and midRMS are spatial RMS over 15..30 and 40..60 degrees respectively, sampled at 1 degree spacing (overlapping stencils). These exploratory bands were chosen after inspecting the original 15 degree plot. For normal displacements w the stencil is |w(a-h)-2cos(h)w(a)+w(a+h)|/[2 R^2(1-cos(h))]. Displacements interpolated in angle. Repeating with smaller h probes scale sensitivity; individual peak positions are not pointwise convergence estimates. Plane stress cannot assess general 3D incompressibility, and this calculation cannot test amplitude-dependent delays.
