@@ -1,0 +1,25 @@
+import matplotlib.pyplot as plt,numpy as np,pandas as pd
+plt.rcParams.update({'font.family':'Noto Sans CJK JP','font.size':12,'axes.spines.top':False,'axes.spines.right':False,'axes.spines.left':False,'axes.edgecolor':'#bac6cf','text.color':'#142e40','ytick.color':'#455c6a','xtick.color':'#455c6a','xtick.major.size':0,'ytick.major.size':0})
+d=pd.read_csv('all.csv').query('n==16 and cycles==26 and steps==2000 and width in [0,35]')
+fig,ax=plt.subplots(1,2,figsize=(13,7.6));fig.subplots_adjust(left=.07,right=.96,wspace=.23,bottom=.26,top=.69)
+fig.text(.053,.931,'FlexStudy   /   0.10                  MIOSYNC    •    2D FEM    •    3 Hz',color='#007b75',weight='bold',fontsize=14)
+fig.text(.053,.836,'肩側の動きが遅れると、TOP は何ミリ秒遅れる？',weight='bold',fontsize=24)
+fig.text(.053,.76,'胸壁と上端を同じ片振幅 2 mm で上下に加振。空間固定座標で TOP と下側の動きを比較。',fontsize=13)
+a,b=ax
+for q in ax:
+ q.set_xlabel('胸壁に対する上端の入力遅れ  (°)',labelpad=9);q.set_xlim(0,360);q.set_xticks(range(0,361,60));q.grid(axis='y',color='#e4ebef')
+a.set_title('下側に対する TOP の遅れ  (ms)   /   下側自然長は基準',loc='left',pad=11,fontsize=13,weight='bold')
+b.set_title('2点の相対変位の片振幅  (mm)   /   追加入力は皮膚上端のみ',loc='left',pad=11,fontsize=13,weight='bold')
+def draw(q,w,x,k,c,name):
+ t=d.query('width==@w and x==@x').sort_values('phase')
+ q.plot(np.r_[t.phase,360],np.r_[t[k],t[k].iloc[0]],'.-',color=c,label=name,lw=2.4)
+a.axhline(0,c='#89979e',lw=1)
+draw(a,35,0,'abs_ms','#3758ab','上端と胸壁上部35 mm')
+draw(a,0,0,'abs_ms','#00796c','皮膚の上端のみ')
+draw(b,0,0,'difference_mm','#00796c','下側自然長  基準')
+draw(b,0,20,'difference_mm','#bd5029','下側自然長  +20%')
+a.set_ylim(-14,27);b.set_ylim(0,2.15)
+for q in ax:q.legend(loc='upper right',fontsize=10,frameon=False)
+fig.text(.053,.115,'左図の負値は TOP が先行。右図は上下変位の差を取ってから、3 Hz 成分の大きさを算出。',weight='bold',fontsize=12)
+fig.text(.053,.056,'下側は下端から30°の材料点。腕振りを上端の周期運動で近似した仮想断面モデル。360°は0°の再掲。',fontsize=11,color='#50657b')
+fig.savefig('FlexStudy010.png',dpi=165)
