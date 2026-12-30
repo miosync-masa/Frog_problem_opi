@@ -11,6 +11,7 @@ from typing import Any, Callable
 
 import mujoco
 import numpy as np
+import pandas as pd
 
 from generate_models import V01_DIR, build_condition_xml, load_config
 from observables import (
@@ -18,6 +19,7 @@ from observables import (
     BASE_HINGE_JOINT_NAMES,
     ConditionInvariantInterface,
     PhysicsStepContactRecorder,
+    compute_foot_contact_tangential_slip_mps,
     compute_foot_toe_out_rad,
     compute_hip_external_rotation_rad,
     compute_shoulder_abduction_rad,
@@ -42,10 +44,12 @@ class GaitEpisodeMetrics:
     numerical_anomaly: bool = False
     mujoco_warning_count: int = 0
 
+    steady_window_reached: bool = False
     forward_distance_m: float = 0.0
+    steady_forward_distance_m: float = math.nan
     lateral_drift_m: float = 0.0
     mean_vx_all_mps: float = 0.0
-    mean_vx_steady_mps: float = 0.0
+    mean_vx_steady_mps: float = math.nan
     max_vx_mps: float = -math.inf
 
     rew_total_sum: float = 0.0
@@ -59,12 +63,19 @@ class GaitEpisodeMetrics:
     alternating_touchdowns: int = 0
     left_stance_time_s: float = 0.0
     right_stance_time_s: float = 0.0
-    mean_stance_duration_s: float = 0.0
+    mean_stance_duration_s: float = math.nan
     left_duty_factor: float = 0.0
     right_duty_factor: float = 0.0
     mean_gait_cycle_s: float = math.nan
     flight_30ms_detected: bool = False
 
+    # Preserved horizontal translation of spherical foot center during confirmed stance
+    left_foot_center_trans_m: float = 0.0
+    right_foot_center_trans_m: float = 0.0
+    total_foot_center_trans_m: float = 0.0
+    foot_center_trans_to_forward_ratio: float = 0.0
+
+    # True contact-point tangential relative slip distance integrated at 1 ms resolution during stance
     left_foot_slip_m: float = 0.0
     right_foot_slip_m: float = 0.0
     total_foot_slip_m: float = 0.0
@@ -80,7 +91,7 @@ class GaitEpisodeMetrics:
 
 
 class SingleGaitEnv:
-    """Single B0 MuJoCo gait environment with 1 ms physics-step slip & contact tracking."""
+    """Single B0 MuJoCo gait environment with 1 ms physics-step contact-point slip & contact tracking."""
 
     def __init__(
         self,
@@ -106,6 +117,15 @@ class SingleGaitEnv:
         )
         self.model = mujoco.MjModel.from_xml_string(xml_str)
         self.data = mujoco.MjData(self.model)
+        self._jacp_buf = np.zeros((3, self.model.nv), dtype=np.float64)
+        self._wrench_buf = np.zeros(6, dtype=np.float64)
+        self._foot_contact_ids = (
+            int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "floor")),
+            int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "left_foot")),
+            int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "right_foot")),
+            int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, "left_foot")),
+            int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, "right_foot")),
+        )
         self.iface = ConditionInvariantInterface.from_model(
             self.model, exclude_root_xy=True, include_cinert_cvel_act_ext=False
         )
@@ -149,9 +169,12 @@ class SingleGaitEnv:
 
         # Episode accumulators
         self._com_xy_start = np.zeros(2, dtype=np.float64)
-        self._com_x_at_steady_start = 0.0
+        self._com_x_at_steady_start = math.nan
         self._prev_foot_xy = {"left": np.zeros(2), "right": np.zeros(2)}
+        self._foot_center_trans_m = {"left": 0.0, "right": 0.0}
         self._foot_slip_m = {"left": 0.0, "right": 0.0}
+        self._all_contact_center_trans_m = {"left": 0.0, "right": 0.0}
+        self._all_contact_slip_m = {"left": 0.0, "right": 0.0}
         self._stance_steps = {"left": 0, "right": 0}
         self._pos_mech_work_j = 0.0
         self._rew_sums = {"total": 0.0, "vel": 0.0, "alive": 0.0, "ctrl": 0.0, "rate": 0.0}
@@ -206,12 +229,15 @@ class SingleGaitEnv:
         self.ctrl_step_count = 0
 
         self._com_xy_start = self.data.subtree_com[1, :2].copy()
-        self._com_x_at_steady_start = float(self._com_xy_start[0])
+        self._com_x_at_steady_start = math.nan
         self._prev_foot_xy = {
             "left": self.data.site_xpos[self.left_foot_sid, :2].copy(),
             "right": self.data.site_xpos[self.right_foot_sid, :2].copy(),
         }
+        self._foot_center_trans_m = {"left": 0.0, "right": 0.0}
         self._foot_slip_m = {"left": 0.0, "right": 0.0}
+        self._all_contact_center_trans_m = {"left": 0.0, "right": 0.0}
+        self._all_contact_slip_m = {"left": 0.0, "right": 0.0}
         self._stance_steps = {"left": 0, "right": 0}
         self._pos_mech_work_j = 0.0
         self._rew_sums = {"total": 0.0, "vel": 0.0, "alive": 0.0, "ctrl": 0.0, "rate": 0.0}
@@ -220,7 +246,12 @@ class SingleGaitEnv:
 
         return self.iface.extract_obs(self.data, prev_action=self.prev_action)
 
-    def step(self, action: np.ndarray) -> tuple[np.ndarray, float, bool, bool, dict[str, Any]]:
+    def step(
+        self,
+        action: np.ndarray,
+        *,
+        substep_observer: Callable[[mujoco.MjModel, mujoco.MjData, int], None] | None = None,
+    ) -> tuple[np.ndarray, float, bool, bool, dict[str, Any]]:
         act_clipped = np.clip(np.asarray(action, dtype=np.float64), -1.0, 1.0)
         ctrl = ACTION_SCALE * act_clipped
         self.data.ctrl[:] = ctrl
@@ -228,6 +259,7 @@ class SingleGaitEnv:
         com_xy_before = self.data.subtree_com[1, :2].copy()
         numerical_anomaly = False
         warn_sum = 0
+        cur_ctrl_idx = self.ctrl_step_count
 
         for _ in range(self.frame_skip):
             mujoco.mj_step(self.model, self.data)
@@ -236,23 +268,42 @@ class SingleGaitEnv:
                 break
             warn_sum = int(np.sum(self.data.warning.number))
 
-            # Ensure site_xpos and subtree_com match end-of-substep qpos(t+dt)
+            # Ensure site_xpos, subtree_com, and cdof match end-of-substep qpos(t+dt)
             mujoco.mj_kinematics(self.model, self.data)
             mujoco.mj_comPos(self.model, self.data)
 
             self.contact_rec.record_current_physics_step(self.model, self.data)
+            slip_speeds = compute_foot_contact_tangential_slip_mps(
+                self.model,
+                self.data,
+                self._jacp_buf,
+                self._foot_contact_ids,
+                self._wrench_buf,
+            )
 
             for side, sid in (("left", self.left_foot_sid), ("right", self.right_foot_sid)):
                 cur_xy = self.data.site_xpos[sid, :2]
+                center_step_m = float(np.linalg.norm(cur_xy - self._prev_foot_xy[side]))
+                v_tang, has_con = slip_speeds[side]
+                slip_step_m = (v_tang * self.dt_phys) if has_con else 0.0
+
+                if has_con:
+                    self._all_contact_center_trans_m[side] += center_step_m
+                    self._all_contact_slip_m[side] += slip_step_m
+
                 if self.contact_rec.foot_in_stance[side]:
                     self._stance_steps[side] += 1
-                    self._foot_slip_m[side] += float(np.linalg.norm(cur_xy - self._prev_foot_xy[side]))
+                    self._foot_center_trans_m[side] += center_step_m
+                    self._foot_slip_m[side] += slip_step_m
                 self._prev_foot_xy[side] = cur_xy.copy()
 
             # Positive mechanical work sum_j max(tau_j * qdot_j, 0) * dt_phys
             tau_base = self.data.qfrc_actuator[self.iface.hinge_dof_indices]
             qdot_base = self.data.qvel[self.iface.hinge_dof_indices]
             self._pos_mech_work_j += float(np.sum(np.maximum(tau_base * qdot_base, 0.0))) * self.dt_phys
+
+            if substep_observer is not None:
+                substep_observer(self.model, self.data, cur_ctrl_idx)
 
         self.ctrl_step_count += 1
         if self.ctrl_step_count == TRANSIENT_CTRL_STEPS and not numerical_anomaly:
@@ -344,11 +395,18 @@ class SingleGaitEnv:
         lat_m = float(com_now[1] - self._com_xy_start[1])
         mean_vx_all = self._vx_sum / max(1, self.ctrl_step_count)
 
-        if self.ctrl_step_count > TRANSIENT_CTRL_STEPS and not numerical_anomaly:
+        steady_reached = bool(
+            (self.ctrl_step_count > TRANSIENT_CTRL_STEPS)
+            and (not numerical_anomaly)
+            and math.isfinite(self._com_x_at_steady_start)
+        )
+        if steady_reached:
             steady_dur = (self.ctrl_step_count - TRANSIENT_CTRL_STEPS) * self.dt_ctrl
-            mean_vx_steady = float(com_now[0] - self._com_x_at_steady_start) / steady_dur
+            steady_fwd_m = float(com_now[0] - self._com_x_at_steady_start)
+            mean_vx_steady = steady_fwd_m / steady_dur
         else:
-            mean_vx_steady = 0.0
+            steady_fwd_m = math.nan
+            mean_vx_steady = math.nan
 
         td_events = self.contact_rec.touchdown_events_s
         l_tds = [t for s, t in td_events if s == "left"]
@@ -361,21 +419,26 @@ class SingleGaitEnv:
                 alt_tds += 1
             last_side = side
 
-        cycles: list[float] = []
-        for tds in (l_tds, r_tds):
-            for k in range(len(tds) - 1):
-                if tds[k] >= TRANSIENT_CTRL_STEPS * self.dt_ctrl - 1e-6:
-                    cycles.append(tds[k + 1] - tds[k])
-        if not cycles:
+        # Steady-state gait cycle period strictly requires ipsilateral touchdowns in steady window (t >= 2.010 s);
+        # unobserved steady gait cycles are recorded as NaN rather than falling back to transient events.
+        steady_cycles: list[float] = []
+        if steady_reached:
+            t_steady_min = TRANSIENT_CTRL_STEPS * self.dt_ctrl - 1.0e-6
             for tds in (l_tds, r_tds):
                 for k in range(len(tds) - 1):
-                    cycles.append(tds[k + 1] - tds[k])
-        mean_cycle = float(np.mean(cycles)) if cycles else math.nan
+                    if tds[k] >= t_steady_min:
+                        steady_cycles.append(tds[k + 1] - tds[k])
+        mean_cycle = float(np.mean(steady_cycles)) if steady_cycles else math.nan
 
         l_stance_s = self._stance_steps["left"] * self.dt_phys
         r_stance_s = self._stance_steps["right"] * self.dt_phys
-        total_bouts = max(1, len(l_tds) + len(r_tds))
-        mean_stance_dur = (l_stance_s + r_stance_s) / total_bouts
+        n_bouts = len(l_tds) + len(r_tds)
+        mean_stance_dur = ((l_stance_s + r_stance_s) / n_bouts) if n_bouts > 0 else math.nan
+
+        l_ctr = self._foot_center_trans_m["left"]
+        r_ctr = self._foot_center_trans_m["right"]
+        tot_ctr = l_ctr + r_ctr
+        ctr_ratio = tot_ctr / (2.0 * max(abs(fwd_m), 0.01))
 
         l_slip = self._foot_slip_m["left"]
         r_slip = self._foot_slip_m["right"]
@@ -383,7 +446,7 @@ class SingleGaitEnv:
         slip_ratio = tot_slip / (2.0 * max(abs(fwd_m), 0.01))
 
         completed_10s = (reason == "time_limit") and (self.ctrl_step_count >= MAX_EPISODE_CTRL_STEPS)
-        speed_in_band = 0.8 <= mean_vx_steady <= 1.2
+        speed_in_band = math.isfinite(mean_vx_steady) and (0.8 <= mean_vx_steady <= 1.2)
         is_flight = self.contact_rec.flight_steps_30ms_detected
         is_gait = bool(completed_10s and speed_in_band and (alt_tds >= 6) and (not is_flight) and (not numerical_anomaly))
 
@@ -391,9 +454,9 @@ class SingleGaitEnv:
             mode = "numerical_anomaly"
         elif not completed_10s:
             mode = "fell"
-        elif abs(mean_vx_steady) < 0.15:
+        elif math.isfinite(mean_vx_steady) and abs(mean_vx_steady) < 0.15:
             mode = "standing_stagnation"
-        elif is_flight and mean_vx_steady >= 0.5:
+        elif is_flight and math.isfinite(mean_vx_steady) and mean_vx_steady >= 0.5:
             mode = "running_or_hopping"
         elif alt_tds < 6 or slip_ratio > 0.60:
             mode = "sliding_or_shuffling"
@@ -404,7 +467,7 @@ class SingleGaitEnv:
 
         cot_mech = (
             self._pos_mech_work_j / (self.total_weight_n * fwd_m)
-            if fwd_m > 0.05
+            if (not numerical_anomaly and fwd_m > 0.05)
             else math.nan
         )
 
@@ -416,11 +479,13 @@ class SingleGaitEnv:
             termination_reason=reason,
             numerical_anomaly=numerical_anomaly,
             mujoco_warning_count=warn_sum,
+            steady_window_reached=steady_reached,
             forward_distance_m=fwd_m,
+            steady_forward_distance_m=steady_fwd_m,
             lateral_drift_m=lat_m,
             mean_vx_all_mps=mean_vx_all,
             mean_vx_steady_mps=mean_vx_steady,
-            max_vx_mps=float(self._max_vx if math.isfinite(self._max_vx) else 0.0),
+            max_vx_mps=float(self._max_vx if math.isfinite(self._max_vx) else math.nan),
             rew_total_sum=self._rew_sums["total"],
             rew_vel_sum=self._rew_sums["vel"],
             rew_alive_sum=self._rew_sums["alive"],
@@ -436,6 +501,10 @@ class SingleGaitEnv:
             right_duty_factor=r_stance_s / max(surv_s, 1e-6),
             mean_gait_cycle_s=mean_cycle,
             flight_30ms_detected=is_flight,
+            left_foot_center_trans_m=l_ctr,
+            right_foot_center_trans_m=r_ctr,
+            total_foot_center_trans_m=tot_ctr,
+            foot_center_trans_to_forward_ratio=ctr_ratio,
             left_foot_slip_m=l_slip,
             right_foot_slip_m=r_slip,
             total_foot_slip_m=tot_slip,
@@ -691,19 +760,36 @@ def verify_parallel_bit_exactness(
     }
 
 
-def run_open_loop_torque_replay(
+def run_open_loop_torque_replay_detailed(
     base_init_qpos_24: np.ndarray,
     base_init_qvel_23: np.ndarray,
     ctrl_sequence_134x17: np.ndarray,
     condition_ids: tuple[str, ...] = ("M0", "M1", "M2", "M3", "M4", "M5"),
-) -> list[dict[str, Any]]:
-    """Replay identical 134 control steps (2.010 s) across conditions and verify ctrl + actual qfrc_actuator."""
+    *,
+    source_eval_seed: int = 100,
+    source_window_type: str = "steady_2.010_to_4.020s",
+    source_t0_s: float = 2.010,
+    recorded_nonzero_ctrl_steps: int = TRANSIENT_CTRL_STEPS,
+    zero_pad_used: bool = False,
+    zero_pad_start_rel_s: float = math.nan,
+    zero_pad_start_abs_s: float = math.nan,
+) -> dict[str, Any]:
+    """Replay identical 134 control steps (2.010 s = 2,010 physics steps) across conditions.
+
+    Strictly separates:
+      (1) Common pre-fall interval across compared conditions (t <= min_i t_unfallen(Mi)), and
+      (2) Full replay interval (0 .. 2.010 s),
+    records zero-input padding usage and start timestamp, saves 1 ms 3D pelvis position vectors
+    p_Mi(t_k), and computes the synchronized 2x2 factorial interaction vector
+      Delta_int(t_k) = p_M4(t_k) - p_M2(t_k) - p_M3(t_k) + p_M1(t_k)
+    at identical timestamps t_k over the common unfallen window of {M1, M2, M3, M4}
+    (never from differences of unsynchronized per-condition scalar maxima).
+    """
     cfg = load_config()
     n_steps = int(ctrl_sequence_134x17.shape[0])
     assert n_steps == TRANSIENT_CTRL_STEPS, f"Expected 134 control steps (2.010 s), got {n_steps}"
 
-    # Reference M1 run to record actual generalized driving torques at every 1 ms physics step
-    def _simulate_open_loop(cond_id: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+    def _simulate_open_loop(cond_id: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, int, float]:
         env = SingleGaitEnv(condition_id=cond_id, cfg=cfg)
         mujoco.mj_resetData(env.model, env.data)
         # Copy identical B0 base qpos (root 7 + 17 hinges) and qvel (root 6 + 17 hinges)
@@ -720,7 +806,7 @@ def run_open_loop_torque_replay(
         tau_hist = np.empty((total_sub, env.act_dim), dtype=np.float64)
         pelvis_traj = np.empty((total_sub, 3), dtype=np.float64)
         sub_idx = 0
-        surv_s = n_steps * env.dt_ctrl
+        unfallen_steps = total_sub
         fell = False
 
         for m_step in range(n_steps):
@@ -737,33 +823,173 @@ def run_open_loop_torque_replay(
                     tilt = compute_torso_tilt_rad(env.model, env.data)
                     if pz < env.fall_pelvis_z_thresh or tilt > env.fall_tilt_rad_thresh:
                         fell = True
-                        surv_s = (sub_idx + 1) * env.dt_phys
+                        unfallen_steps = sub_idx  # number of strictly pre-fall 1ms steps
                 sub_idx += 1
 
-        return ctrl_hist, tau_hist, pelvis_traj, surv_s
+        return ctrl_hist, tau_hist, pelvis_traj, unfallen_steps, float(env.dt_phys)
 
-    ref_ctrl, ref_tau, ref_pelvis, _ = _simulate_open_loop("M1")
+    all_cids = list(dict.fromkeys(["M1", *condition_ids]))
+    sim_cache: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray, int, float]] = {
+        cid: _simulate_open_loop(cid) for cid in all_cids
+    }
+    ref_ctrl, ref_tau, ref_pelvis, ref_unfallen_steps, dt_phys = sim_cache["M1"]
+    total_sub = int(ref_pelvis.shape[0])
+
+    quad_cids = [c for c in ("M1", "M2", "M3", "M4") if c in sim_cache]
+    common_4_steps = min(sim_cache[c][3] for c in quad_cids) if len(quad_cids) == 4 else 0
+    common_all_steps = min(sim_cache[c][3] for c in condition_ids)
+    common_4_dur_s = common_4_steps * dt_phys
+    common_all_dur_s = common_all_steps * dt_phys
+
+    def _window_diff_stats_mm(diff_norms_mm: np.ndarray, k_steps: int) -> tuple[float, float, float]:
+        if k_steps <= 0:
+            return math.nan, math.nan, math.nan
+        seg = diff_norms_mm[:k_steps]
+        rms_mm = float(np.sqrt(np.mean(seg**2)))
+        max_mm = float(np.max(seg))
+        end_mm = float(seg[k_steps - 1])
+        return rms_mm, max_mm, end_mm
+
     rows: list[dict[str, Any]] = []
     for cid in condition_ids:
-        c_hist, t_hist, p_traj, surv_s = _simulate_open_loop(cid)
+        c_hist, t_hist, p_traj, unfallen_steps, _ = sim_cache[cid]
         max_ctrl_diff = float(np.max(np.abs(c_hist - ref_ctrl)))
         max_tau_diff = float(np.max(np.abs(t_hist - ref_tau)))
-        max_pelvis_dev_mm = float(np.max(np.linalg.norm(p_traj - ref_pelvis, axis=1)) * 1000.0)
-        end_pelvis_dev_mm = float(np.linalg.norm(p_traj[-1] - ref_pelvis[-1]) * 1000.0)
+        diff_norms_mm = np.linalg.norm(p_traj - ref_pelvis, axis=1) * 1000.0
+
+        pair_steps = min(unfallen_steps, ref_unfallen_steps)
+        c4_rms, c4_max, c4_end = _window_diff_stats_mm(diff_norms_mm, common_4_steps)
+        _, c6_max, c6_end = _window_diff_stats_mm(diff_norms_mm, common_all_steps)
+        p_rms, p_max, p_end = _window_diff_stats_mm(diff_norms_mm, pair_steps)
+        f_rms, f_max, f_end = _window_diff_stats_mm(diff_norms_mm, total_sub)
+
         rows.append(
             {
                 "condition_id": cid,
+                "source_eval_seed": int(source_eval_seed),
+                "source_window_type": source_window_type,
+                "source_t0_s": float(source_t0_s),
                 "replay_ctrl_steps": n_steps,
                 "replay_duration_s": n_steps * 0.015,
-                "added_dof_init": "q_slide=0,qvel_slide=0 (co-moving M1 pose)" if cid in ("M2", "M3", "M4", "M5") else "none",
+                "recorded_nonzero_ctrl_steps": int(recorded_nonzero_ctrl_steps),
+                "zero_pad_used": bool(zero_pad_used),
+                "zero_pad_start_rel_s": float(zero_pad_start_rel_s),
+                "zero_pad_start_abs_s": float(zero_pad_start_abs_s),
+                "added_dof_init": (
+                    "q_slide=0,qvel_slide=0 (co-moving M1 pose)"
+                    if cid in ("M2", "M3", "M4", "M5")
+                    else "none"
+                ),
                 "max_ctrl_diff_vs_M1": max_ctrl_diff,
                 "max_actual_torque_diff_nm_vs_M1": max_tau_diff,
-                "openloop_unfallen_time_s": surv_s,
-                "max_pelvis_pos_diff_vs_M1_mm": max_pelvis_dev_mm,
-                "final_pelvis_pos_diff_vs_M1_mm": end_pelvis_dev_mm,
+                "openloop_unfallen_steps_1ms": int(unfallen_steps),
+                "openloop_unfallen_time_s": unfallen_steps * dt_phys,
+                "openloop_fell": bool(unfallen_steps < total_sub),
+                "common_4cond_prefall_duration_s": common_4_dur_s,
+                "common4_rms_pelvis_diff_vs_M1_mm": c4_rms,
+                "common4_max_pelvis_diff_vs_M1_mm": c4_max,
+                "common4_end_pelvis_diff_vs_M1_mm": c4_end,
+                "common_all6_prefall_duration_s": common_all_dur_s,
+                "common6_max_pelvis_diff_vs_M1_mm": c6_max,
+                "common6_end_pelvis_diff_vs_M1_mm": c6_end,
+                "pair_prefall_duration_s": pair_steps * dt_phys,
+                "pair_prefall_rms_pelvis_diff_vs_M1_mm": p_rms,
+                "pair_prefall_max_pelvis_diff_vs_M1_mm": p_max,
+                "pair_prefall_end_pelvis_diff_vs_M1_mm": p_end,
+                "full_2010ms_rms_pelvis_diff_vs_M1_mm": f_rms,
+                "full_2010ms_max_pelvis_diff_vs_M1_mm": f_max,
+                "full_2010ms_final_pelvis_diff_vs_M1_mm": f_end,
+                "max_pelvis_pos_diff_vs_M1_mm": f_max,
+                "final_pelvis_pos_diff_vs_M1_mm": f_end,
             }
         )
-    return rows
+
+    # Build 1 ms synchronized pelvis 3D position table & M4 - M2 - M3 + M1 interaction vector
+    t_rel = (np.arange(1, total_sub + 1, dtype=np.float64)) * dt_phys
+    ts_cols: dict[str, Any] = {
+        "step_1ms": np.arange(1, total_sub + 1, dtype=np.int32),
+        "time_rel_s": np.round(t_rel, 6),
+        "in_common_4cond_prefall": np.arange(total_sub) < common_4_steps,
+        "in_common_all6_prefall": np.arange(total_sub) < common_all_steps,
+    }
+    for cid in condition_ids:
+        p_traj = sim_cache[cid][2]
+        ts_cols[f"p_{cid}_x_m"] = np.round(p_traj[:, 0], 6)
+        ts_cols[f"p_{cid}_y_m"] = np.round(p_traj[:, 1], 6)
+        ts_cols[f"p_{cid}_z_m"] = np.round(p_traj[:, 2], 6)
+
+    interaction_summary: dict[str, Any]
+    if all(c in sim_cache for c in ("M1", "M2", "M3", "M4")):
+        # Exact time-synchronized 3D vector: Delta_int(t_k) = p_M4(t_k) - p_M2(t_k) - p_M3(t_k) + p_M1(t_k)
+        delta_int_mm = (
+            sim_cache["M4"][2] - sim_cache["M2"][2] - sim_cache["M3"][2] + sim_cache["M1"][2]
+        ) * 1000.0
+        delta_norm_mm = np.linalg.norm(delta_int_mm, axis=1)
+        ts_cols["interaction_dx_mm"] = np.round(delta_int_mm[:, 0], 6)
+        ts_cols["interaction_dy_mm"] = np.round(delta_int_mm[:, 1], 6)
+        ts_cols["interaction_dz_mm"] = np.round(delta_int_mm[:, 2], 6)
+        ts_cols["interaction_norm_mm"] = np.round(delta_norm_mm, 6)
+
+        if common_4_steps > 0:
+            sub_vec = delta_int_mm[:common_4_steps]
+            sub_norm = delta_norm_mm[:common_4_steps]
+            pk_idx = int(np.argmax(sub_norm))
+            interaction_summary = {
+                "common_4cond_prefall_steps_1ms": int(common_4_steps),
+                "common_4cond_prefall_duration_s": float(common_4_dur_s),
+                "zero_pad_used": bool(zero_pad_used),
+                "zero_pad_start_rel_s": float(zero_pad_start_rel_s),
+                "source_window_type": source_window_type,
+                "source_t0_s": float(source_t0_s),
+                "sync_rms_norm_mm": float(np.sqrt(np.mean(sub_norm**2))),
+                "sync_rms_xyz_mm": [float(x) for x in np.sqrt(np.mean(sub_vec**2, axis=0))],
+                "sync_peak_norm_mm": float(sub_norm[pk_idx]),
+                "sync_peak_time_rel_s": float(t_rel[pk_idx]),
+                "sync_peak_vec_xyz_mm": [float(x) for x in sub_vec[pk_idx]],
+                "sync_end_common_norm_mm": float(sub_norm[common_4_steps - 1]),
+                "sync_end_common_vec_xyz_mm": [float(x) for x in sub_vec[common_4_steps - 1]],
+            }
+        else:
+            interaction_summary = {
+                "common_4cond_prefall_steps_1ms": 0,
+                "common_4cond_prefall_duration_s": 0.0,
+                "zero_pad_used": bool(zero_pad_used),
+                "zero_pad_start_rel_s": float(zero_pad_start_rel_s),
+                "source_window_type": source_window_type,
+                "source_t0_s": float(source_t0_s),
+                "sync_rms_norm_mm": math.nan,
+                "sync_rms_xyz_mm": [math.nan, math.nan, math.nan],
+                "sync_peak_norm_mm": math.nan,
+                "sync_peak_time_rel_s": math.nan,
+                "sync_peak_vec_xyz_mm": [math.nan, math.nan, math.nan],
+                "sync_end_common_norm_mm": math.nan,
+                "sync_end_common_vec_xyz_mm": [math.nan, math.nan, math.nan],
+            }
+    else:
+        interaction_summary = {"common_4cond_prefall_steps_1ms": 0, "sync_rms_norm_mm": math.nan}
+
+    return {
+        "condition_rows": rows,
+        "pelvis_timeseries_df": pd.DataFrame(ts_cols),
+        "interaction_summary": interaction_summary,
+    }
+
+
+def run_open_loop_torque_replay(
+    base_init_qpos_24: np.ndarray,
+    base_init_qvel_23: np.ndarray,
+    ctrl_sequence_134x17: np.ndarray,
+    condition_ids: tuple[str, ...] = ("M0", "M1", "M2", "M3", "M4", "M5"),
+    **kwargs: Any,
+) -> list[dict[str, Any]]:
+    """Backward-compatible wrapper returning condition_rows from run_open_loop_torque_replay_detailed."""
+    return run_open_loop_torque_replay_detailed(
+        base_init_qpos_24,
+        base_init_qvel_23,
+        ctrl_sequence_134x17,
+        condition_ids=condition_ids,
+        **kwargs,
+    )["condition_rows"]
 
 
 def render_policy_video_mp4(

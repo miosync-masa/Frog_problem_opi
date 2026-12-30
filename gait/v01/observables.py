@@ -243,6 +243,9 @@ class PhysicsStepContactRecorder:
     liftoff_events_s: list[tuple[str, float]] = field(default_factory=list)
     flight_steps_30ms_detected: bool = False
     _both_air_count: int = 0
+    _geom_channel_lookup: dict[tuple[int, int], tuple[str, float]] | None = field(default=None, repr=False)
+    _added_col_gids: frozenset[int] = field(default_factory=frozenset, repr=False)
+    _wrench_buf: np.ndarray = field(default_factory=lambda: np.zeros(6, dtype=np.float64), repr=False)
 
     def __post_init__(self) -> None:
         for ch in CONTACT_CHANNELS:
@@ -256,28 +259,65 @@ class PhysicsStepContactRecorder:
     def for_model(cls, model: mujoco.MjModel) -> "PhysicsStepContactRecorder":
         dt_s = float(model.opt.timestep)
         bw_n = float(mujoco.mj_getTotalmass(model) * abs(model.opt.gravity[2]))
-        return cls(dt_s=dt_s, body_weight_n=bw_n)
+        inst = cls(dt_s=dt_s, body_weight_n=bw_n)
+        inst._bind_model_ids(model)
+        return inst
+
+    def _bind_model_ids(self, model: mujoco.MjModel) -> None:
+        def _gid(name: str) -> int:
+            return int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, name))
+
+        lookup: dict[tuple[int, int], tuple[str, float]] = {}
+
+        def _reg(g_other: int, g_target: int, ch: str) -> None:
+            if g_other >= 0 and g_target >= 0:
+                lookup[(g_other, g_target)] = (ch, 1.0)   # g2 == g_target -> +f_on_g2
+                lookup[(g_target, g_other)] = (ch, -1.0)  # g1 == g_target -> -f_on_g2
+
+        floor_id = _gid("floor")
+        _reg(floor_id, _gid("left_foot"), "left_foot_floor")
+        _reg(floor_id, _gid("right_foot"), "right_foot_floor")
+
+        lc_id, rc_id = _gid("left_chest_geom"), _gid("right_chest_geom")
+        for ag_name in ARM_GEOM_NAMES:
+            ag_id = _gid(ag_name)
+            _reg(ag_id, lc_id, "left_chest_arm")
+            _reg(ag_id, rc_id, "right_chest_arm")
+
+        lg_id, rg_id = _gid("left_glute_geom"), _gid("right_glute_geom")
+        for tg_name in THIGH_GEOM_NAMES:
+            tg_id = _gid(tg_name)
+            _reg(tg_id, lg_id, "left_glute_thigh")
+            _reg(tg_id, rg_id, "right_glute_thigh")
+
+        self._geom_channel_lookup = lookup
+        self._added_col_gids = frozenset(x for x in (lc_id, rc_id, lg_id, rg_id) if x >= 0)
 
     def record_current_physics_step(self, model: mujoco.MjModel, data: mujoco.MjData) -> dict[str, float]:
         """Inspect all active contacts at the current physics step and update exact 1 ms integrals."""
+        if self._geom_channel_lookup is None:
+            self._bind_model_ids(model)
+        assert self._geom_channel_lookup is not None
+
         self.physics_steps += 1
         step_force_mag: dict[str, float] = {ch: 0.0 for ch in CONTACT_CHANNELS}
         step_force_z: dict[str, float] = {ch: 0.0 for ch in CONTACT_CHANNELS}
         step_has_contact: dict[str, bool] = {ch: False for ch in CONTACT_CHANNELS}
-        wrench = np.zeros(6, dtype=np.float64)
-
-        added_col_names = {
-            "left_chest_geom",
-            "right_chest_geom",
-            "left_glute_geom",
-            "right_glute_geom",
-        }
+        wrench = self._wrench_buf
+        lookup = self._geom_channel_lookup
+        added_gids = self._added_col_gids
 
         for cid in range(data.ncon):
             con = data.contact[cid]
-            g1 = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, int(con.geom1)) or ""
-            g2 = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, int(con.geom2)) or ""
-            pair = {g1, g2}
+            g1 = int(con.geom1)
+            g2 = int(con.geom2)
+            hit = lookup.get((g1, g2))
+            if hit is not None:
+                channel, sign = hit
+            elif (g1 in added_gids) or (g2 in added_gids):
+                channel, sign = "added_leakage", 1.0
+            else:
+                continue
 
             mujoco.mj_contactForce(model, data, cid, wrench)
             c_frame = con.frame.reshape(3, 3)
@@ -285,34 +325,11 @@ class PhysicsStepContactRecorder:
             f_on_g2 = c_frame.T @ wrench[:3]
             f_mag = float(np.linalg.norm(f_on_g2))
             dist = float(con.dist)
-
-            channel: str | None = None
-            target_geom: str | None = None
-
-            if "floor" in pair and "left_foot" in pair:
-                channel, target_geom = "left_foot_floor", "left_foot"
-            elif "floor" in pair and "right_foot" in pair:
-                channel, target_geom = "right_foot_floor", "right_foot"
-            elif "left_chest_geom" in pair and bool(pair & ARM_GEOM_NAMES):
-                channel, target_geom = "left_chest_arm", "left_chest_geom"
-            elif "right_chest_geom" in pair and bool(pair & ARM_GEOM_NAMES):
-                channel, target_geom = "right_chest_arm", "right_chest_geom"
-            elif "left_glute_geom" in pair and bool(pair & THIGH_GEOM_NAMES):
-                channel, target_geom = "left_glute_thigh", "left_glute_geom"
-            elif "right_glute_geom" in pair and bool(pair & THIGH_GEOM_NAMES):
-                channel, target_geom = "right_glute_thigh", "right_glute_geom"
-            elif bool(pair & added_col_names):
-                channel, target_geom = "added_leakage", g2
-
-            if channel is None:
-                continue
-
-            sign = 1.0 if g2 == target_geom else -1.0
-            f_on_target = sign * f_on_g2
+            f_on_target_z = sign * float(f_on_g2[2])
 
             step_has_contact[channel] = True
             step_force_mag[channel] += f_mag
-            step_force_z[channel] += max(0.0, float(f_on_target[2])) if "foot_floor" in channel else float(f_on_target[2])
+            step_force_z[channel] += max(0.0, f_on_target_z) if "foot_floor" in channel else f_on_target_z
             if dist < self.min_dist_m[channel]:
                 self.min_dist_m[channel] = dist
 
@@ -498,3 +515,122 @@ def compute_foot_vertical_grf_n(model: mujoco.MjModel, data: mujoco.MjData) -> d
         fz[side_hit] += max(0.0, float(f_world_on_foot[2]))
 
     return fz
+
+
+def compute_foot_contact_tangential_slip_mps(
+    model: mujoco.MjModel,
+    data: mujoco.MjData,
+    jacp_buf: np.ndarray | None = None,
+    foot_contact_ids: tuple[int, int, int, int, int] | None = None,
+    wrench_buf: np.ndarray | None = None,
+) -> dict[str, tuple[float, bool]]:
+    """Compute true tangential relative speed (m/s) at active foot-floor contact point(s).
+
+    Unlike horizontal translation of the spherical foot center (which is nonzero r * omega
+    during pure no-slip rolling), this evaluates the 3D material-point velocity of the foot
+    body at each active contact point `con.pos` via `mj_jac` (strictly read-only on `MjData`,
+    requiring `mj_kinematics` + `mj_comPos` already up to date) and projects onto the contact
+    tangent plane (`con.frame[1]`, `con.frame[2]`).
+
+    Returns dict mapping 'left' and 'right' to `(tangential_speed_mps, has_active_contact)`.
+    """
+    if foot_contact_ids is None:
+        floor_gid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "floor"))
+        l_fgid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "left_foot"))
+        r_fgid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "right_foot"))
+        l_fbid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "left_foot"))
+        r_fbid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "right_foot"))
+    else:
+        floor_gid, l_fgid, r_fgid, l_fbid, r_fbid = foot_contact_ids
+
+    jacp = np.zeros((3, model.nv), dtype=np.float64) if jacp_buf is None else jacp_buf
+    wrench = np.zeros(6, dtype=np.float64) if wrench_buf is None else wrench_buf
+
+    weighted_sum = {"left": 0.0, "right": 0.0}
+    weight_tot = {"left": 0.0, "right": 0.0}
+    unweighted_sum = {"left": 0.0, "right": 0.0}
+    count = {"left": 0, "right": 0}
+
+    for cid in range(data.ncon):
+        con = data.contact[cid]
+        g1, g2 = int(con.geom1), int(con.geom2)
+        if (g1 == floor_gid and g2 == l_fgid) or (g2 == floor_gid and g1 == l_fgid):
+            side_hit = "left"
+            fbid = l_fbid
+        elif (g1 == floor_gid and g2 == r_fgid) or (g2 == floor_gid and g1 == r_fgid):
+            side_hit = "right"
+            fbid = r_fbid
+        else:
+            continue
+
+        mujoco.mj_jac(model, data, jacp, None, con.pos, fbid)
+        v_rel_world = jacp @ data.qvel
+        c_frame = con.frame.reshape(3, 3)
+        vt1 = float(np.dot(v_rel_world, c_frame[1]))
+        vt2 = float(np.dot(v_rel_world, c_frame[2]))
+        v_tang = math.hypot(vt1, vt2)
+
+        mujoco.mj_contactForce(model, data, cid, wrench)
+        fn = max(0.0, float(wrench[0]))
+
+        weighted_sum[side_hit] += fn * v_tang
+        weight_tot[side_hit] += fn
+        unweighted_sum[side_hit] += v_tang
+        count[side_hit] += 1
+
+    out: dict[str, tuple[float, bool]] = {}
+    for side in ("left", "right"):
+        if count[side] == 0:
+            out[side] = (0.0, False)
+        elif weight_tot[side] > 1.0e-12:
+            out[side] = (weighted_sum[side] / weight_tot[side], True)
+        else:
+            out[side] = (unweighted_sum[side] / count[side], True)
+    return out
+
+
+def compute_load_reaction_moments_about_com(
+    model: mujoco.MjModel,
+    scratch_data: mujoco.MjData,
+    src_data: mujoco.MjData | None = None,
+) -> dict[str, np.ndarray]:
+    """Compute 3D reaction moments (N*m, world frame) exerted BY chest and glute loads ON the body about whole-body CoM.
+
+    Uses a separate `scratch_data` instance (`mj_forward` + `mj_rnePostConstraint`) when `src_data`
+    is provided so that the live simulation `src_data` is never modified. Works identically for
+    fixed 0-DOF loads (M1, fixed parts of M2/M3) and movable 3-DOF loads (M2..M5).
+    """
+    if src_data is not None:
+        scratch_data.qpos[:] = src_data.qpos
+        scratch_data.qvel[:] = src_data.qvel
+        scratch_data.ctrl[:] = src_data.ctrl
+        mujoco.mj_forward(model, scratch_data)
+    mujoco.mj_rnePostConstraint(model, scratch_data)
+
+    whole_com = scratch_data.subtree_com[1].copy()
+
+    def _body_reaction_moment_on_parent(body_name: str) -> np.ndarray:
+        bid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, body_name)
+        if bid < 0:
+            return np.zeros(3, dtype=np.float64)
+        # cfrc_int[bid] = [moment_about_root_subtree_com(3), force_world(3)] exerted BY parent ON body
+        # Reaction exerted BY load body ON parent = -cfrc_int[bid]
+        m_on_parent_ref = -scratch_data.cfrc_int[bid, :3].copy()
+        f_on_parent = -scratch_data.cfrc_int[bid, 3:].copy()
+        ref_pt = scratch_data.subtree_com[int(model.body_rootid[bid])]
+        # Shift reference point to whole_com (zero shift for floating-base rootid==1)
+        return m_on_parent_ref + np.cross(ref_pt - whole_com, f_on_parent)
+
+    m_l_chest = _body_reaction_moment_on_parent("left_chest")
+    m_r_chest = _body_reaction_moment_on_parent("right_chest")
+    m_l_glute = _body_reaction_moment_on_parent("left_glute")
+    m_r_glute = _body_reaction_moment_on_parent("right_glute")
+
+    m_chest = m_l_chest + m_r_chest
+    m_glute = m_l_glute + m_r_glute
+    return {
+        "chest_world_nm": m_chest,
+        "glute_world_nm": m_glute,
+        "total_world_nm": m_chest + m_glute,
+    }
+

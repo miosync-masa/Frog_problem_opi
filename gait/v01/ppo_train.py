@@ -26,7 +26,7 @@ from gait_env import (
     SingleGaitEnv,
     TRANSIENT_CTRL_STEPS,
     render_policy_video_mp4,
-    run_open_loop_torque_replay,
+    run_open_loop_torque_replay_detailed,
     verify_parallel_bit_exactness,
 )
 from generate_models import V01_DIR, load_config
@@ -35,6 +35,21 @@ FULL_BUDGET_UPDATES: int = 1221       # 1221 * 8192 = 10,002,432 control steps /
 SMOKE_BUDGET_UPDATES: int = 25        # 25 * 8192 = 204,800 control steps
 DEFAULT_NUM_ENVS: int = 64
 DEFAULT_ROLLOUT_STEPS: int = 128      # 64 * 128 = 8,192 control steps / update
+
+VALIDATION_SEEDS: tuple[int, ...] = (50, 51, 52, 53, 54)
+FINAL_EVAL_SEEDS: tuple[int, ...] = tuple(range(100, 110))
+FORBIDDEN_EVAL_SEEDS_IN_SELECTION: frozenset[int] = frozenset(range(100, 210))
+
+STAGNATION_MIN_SURVIVAL_S: float = 6.0
+STAGNATION_MAX_VX_MPS: float = 0.15
+STAGNATION_MAX_REW_VEL: float = 0.02
+STAGNATION_SUSTAINED_UPDATES: int = 200
+
+
+def _safe_nanmean(values: list[float] | pd.Series | np.ndarray) -> float:
+    arr = np.asarray(values, dtype=np.float64)
+    finite = arr[np.isfinite(arr)]
+    return float(np.mean(finite)) if finite.size > 0 else math.nan
 
 
 class RunningMeanStd:
@@ -191,6 +206,255 @@ def load_atomic_checkpoint(
     return model, obs_rms, ckpt
 
 
+def select_representative_checkpoint(
+    checkpoint_paths: list[Path],
+    device: torch.device,
+    *,
+    condition_id: str = "M1",
+    val_seeds: tuple[int, ...] | list[int] = VALIDATION_SEEDS,
+) -> tuple[Path, pd.DataFrame, dict[str, Any]]:
+    """Select the single representative checkpoint per training seed strictly on validation seeds 50..54.
+
+    Pre-registered lexicographic rule (P1_SPEC §4-§5):
+      1. Maximize count of gait-candidate passes across validation seeds 50..54.
+      2. If >= 1 pass: minimize mean |mean_vx_steady_mps - 1.0| across passed validation episodes.
+         If 0 passes across all checkpoints: maximize mean validation survival time.
+      3. Tie-breaker: larger update_idx.
+
+    Strictly forbids any evaluation seed in 100..109 (or reserve 200..209).
+    """
+    val_seed_list = [int(s) for s in val_seeds]
+    if not val_seed_list:
+        raise ValueError("val_seeds must be non-empty.")
+    overlap = FORBIDDEN_EVAL_SEEDS_IN_SELECTION.intersection(val_seed_list)
+    if overlap:
+        raise ValueError(
+            f"Forbidden evaluation seeds {sorted(overlap)} passed to checkpoint selection! "
+            "Checkpoint selection must use validation-only seeds (50..54)."
+        )
+    if not checkpoint_paths:
+        raise ValueError("checkpoint_paths must contain at least one saved checkpoint.")
+
+    env = SingleGaitEnv(condition_id=condition_id)
+    selection_rows: list[dict[str, Any]] = []
+    best_key: tuple[int, float, float, int] | None = None
+    best_path: Path | None = None
+    best_row: dict[str, Any] | None = None
+
+    for ckpt_path in sorted(checkpoint_paths, key=lambda p: p.name):
+        model, obs_rms, meta = load_atomic_checkpoint(ckpt_path, device, allow_smoke=False)
+        upd = int(meta["update_idx"])
+        c_steps = int(meta["control_steps"])
+
+        ep_list: list[GaitEpisodeMetrics] = []
+        for s_val in val_seed_list:
+            obs = env.reset(rng=np.random.default_rng(s_val))
+            ep_m: GaitEpisodeMetrics | None = None
+            for _ in range(MAX_EPISODE_CTRL_STEPS):
+                act = model.act_deterministic(obs_rms.normalize(obs), device)
+                obs, _, term, trunc, info = env.step(act)
+                if term or trunc:
+                    ep_m = info["episode_metrics"]
+                    break
+            assert ep_m is not None
+            ep_list.append(ep_m)
+
+        passed = [e for e in ep_list if e.is_gait_candidate and math.isfinite(e.mean_vx_steady_mps)]
+        n_pass = len(passed)
+        mean_surv = float(np.mean([e.survival_time_s for e in ep_list]))
+        pass_vx_err = (
+            float(np.mean([abs(e.mean_vx_steady_mps - 1.0) for e in passed]))
+            if n_pass > 0
+            else math.nan
+        )
+        key = (
+            n_pass,
+            (-pass_vx_err) if n_pass > 0 else (-math.inf),
+            mean_surv,
+            upd,
+        )
+
+        row = {
+            "checkpoint_file": ckpt_path.name,
+            "update_idx": upd,
+            "control_steps": c_steps,
+            "val_seeds": ",".join(str(s) for s in val_seed_list),
+            "val_n_episodes": len(ep_list),
+            "val_gait_candidates": n_pass,
+            "val_gait_pass_rate": n_pass / float(len(ep_list)),
+            "val_passed_mean_abs_vx_err_mps": pass_vx_err,
+            "val_mean_vx_steady_mps": _safe_nanmean([e.mean_vx_steady_mps for e in ep_list]),
+            "val_mean_vx_all_mps": float(np.mean([e.mean_vx_all_mps for e in ep_list])),
+            "val_mean_survival_s": mean_surv,
+            "val_mean_rew_total": float(np.mean([e.rew_total_sum for e in ep_list])),
+            "val_mean_foot_slip_m": float(np.mean([e.total_foot_slip_m for e in ep_list])),
+            "val_mean_foot_center_trans_m": float(np.mean([e.total_foot_center_trans_m for e in ep_list])),
+            "is_selected": False,
+        }
+        selection_rows.append(row)
+
+        if best_key is None or key > best_key:
+            best_key = key
+            best_path = ckpt_path
+            best_row = row
+
+    assert best_path is not None and best_row is not None
+    best_row["is_selected"] = True
+    df_sel = pd.DataFrame(selection_rows)
+    return best_path, df_sel, dict(best_row)
+
+
+def evaluate_frozen_policy_and_extract_openloop(
+    model: ActorCritic,
+    obs_rms: RunningMeanStd,
+    device: torch.device,
+    condition_id: str,
+    eval_seeds: list[int] | tuple[int, ...],
+    *,
+    prefer_steady_window: bool = True,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Evaluate frozen deterministic policy + frozen obs_rms and extract 134-step open-loop torque segment.
+
+    In full evaluation (`prefer_steady_window=True`), extracts the 134-step (2.010 s) torque segment
+    from the steady-state window [2.010 s, 4.020 s] (control steps 134..267) of an established M1
+    walking trial (or the longest steady-reaching trial), recording explicit zero-input padding flags
+    and timestamps whenever termination occurs prior to completing the 134-step replay window.
+    """
+    model.eval()
+    env = SingleGaitEnv(condition_id=condition_id)
+    rows: list[dict[str, Any]] = []
+
+    candidates: list[dict[str, Any]] = []
+
+    for s_eval in eval_seeds:
+        rng = np.random.default_rng(int(s_eval))
+        obs = env.reset(rng=rng)
+
+        init_q24_t0 = np.concatenate([env.data.qpos[:7], env.data.qpos[env.hinge_qpos_adrs]])
+        init_qv23_t0 = env.data.qvel[env.iface.qvel_indices].copy()
+        ctrl_transient = np.zeros((TRANSIENT_CTRL_STEPS, env.act_dim), dtype=np.float64)
+
+        steady_q24_t2010: np.ndarray | None = None
+        steady_qv23_t2010: np.ndarray | None = None
+        ctrl_steady = np.zeros((TRANSIENT_CTRL_STEPS, env.act_dim), dtype=np.float64)
+
+        ep_metrics: GaitEpisodeMetrics | None = None
+        steps_executed = 0
+
+        for step_idx in range(MAX_EPISODE_CTRL_STEPS):
+            if step_idx == TRANSIENT_CTRL_STEPS:
+                steady_q24_t2010 = np.concatenate([env.data.qpos[:7], env.data.qpos[env.hinge_qpos_adrs]])
+                steady_qv23_t2010 = env.data.qvel[env.iface.qvel_indices].copy()
+
+            obs_norm = obs_rms.normalize(obs)
+            act = model.act_deterministic(obs_norm, device)
+            u_ctrl = ACTION_SCALE * act
+
+            if step_idx < TRANSIENT_CTRL_STEPS:
+                ctrl_transient[step_idx] = u_ctrl
+            elif step_idx < 2 * TRANSIENT_CTRL_STEPS:
+                ctrl_steady[step_idx - TRANSIENT_CTRL_STEPS] = u_ctrl
+
+            obs, _, term, trunc, info = env.step(act)
+            steps_executed = step_idx + 1
+            if term or trunc:
+                ep_metrics = info["episode_metrics"]
+                break
+
+        assert ep_metrics is not None
+        rows.append({"eval_seed": int(s_eval), **dataclasses.asdict(ep_metrics)})
+
+        candidates.append(
+            {
+                "eval_seed": int(s_eval),
+                "metrics": ep_metrics,
+                "steps_executed": steps_executed,
+                "init_q24_t0": init_q24_t0,
+                "init_qv23_t0": init_qv23_t0,
+                "ctrl_transient": ctrl_transient,
+                "steady_q24": steady_q24_t2010,
+                "steady_qv23": steady_qv23_t2010,
+                "ctrl_steady": ctrl_steady,
+            }
+        )
+
+    assert candidates, "eval_seeds must not be empty"
+
+    chosen: dict[str, Any] | None = None
+    if prefer_steady_window:
+        # Priority 1: Established gait candidate (has full unpadded [2.010 s, 4.020 s] steady window)
+        for c in candidates:
+            if c["metrics"].is_gait_candidate and c["steady_q24"] is not None and c["steps_executed"] >= 2 * TRANSIENT_CTRL_STEPS:
+                chosen = {
+                    "base_init_qpos_24": c["steady_q24"],
+                    "base_init_qvel_23": c["steady_qv23"],
+                    "ctrl_sequence_134x17": c["ctrl_steady"],
+                    "source_eval_seed": c["eval_seed"],
+                    "source_window_type": "steady_gait_2.010_to_4.020s",
+                    "source_t0_s": TRANSIENT_CTRL_STEPS * 0.015,
+                    "recorded_nonzero_ctrl_steps": TRANSIENT_CTRL_STEPS,
+                    "zero_pad_used": False,
+                    "zero_pad_start_rel_s": math.nan,
+                    "zero_pad_start_abs_s": math.nan,
+                }
+                break
+        # Priority 2: Any trial surviving through the full [2.010 s, 4.020 s] window without gait pass
+        if chosen is None:
+            for c in candidates:
+                if c["steady_q24"] is not None and c["steps_executed"] >= 2 * TRANSIENT_CTRL_STEPS:
+                    chosen = {
+                        "base_init_qpos_24": c["steady_q24"],
+                        "base_init_qvel_23": c["steady_qv23"],
+                        "ctrl_sequence_134x17": c["ctrl_steady"],
+                        "source_eval_seed": c["eval_seed"],
+                        "source_window_type": "steady_unfallen_2.010_to_4.020s",
+                        "source_t0_s": TRANSIENT_CTRL_STEPS * 0.015,
+                        "recorded_nonzero_ctrl_steps": TRANSIENT_CTRL_STEPS,
+                        "zero_pad_used": False,
+                        "zero_pad_start_rel_s": math.nan,
+                        "zero_pad_start_abs_s": math.nan,
+                    }
+                    break
+        # Priority 3: Trial that reached steady state (> 134 steps) but fell before 268 steps
+        if chosen is None:
+            steady_partial = [c for c in candidates if c["steady_q24"] is not None and c["steps_executed"] > TRANSIENT_CTRL_STEPS]
+            if steady_partial:
+                best_p = max(steady_partial, key=lambda x: x["steps_executed"])
+                rec_steps = int(best_p["steps_executed"] - TRANSIENT_CTRL_STEPS)
+                chosen = {
+                    "base_init_qpos_24": best_p["steady_q24"],
+                    "base_init_qvel_23": best_p["steady_qv23"],
+                    "ctrl_sequence_134x17": best_p["ctrl_steady"],
+                    "source_eval_seed": best_p["eval_seed"],
+                    "source_window_type": "steady_partial_zero_padded",
+                    "source_t0_s": TRANSIENT_CTRL_STEPS * 0.015,
+                    "recorded_nonzero_ctrl_steps": rec_steps,
+                    "zero_pad_used": True,
+                    "zero_pad_start_rel_s": rec_steps * 0.015,
+                    "zero_pad_start_abs_s": best_p["steps_executed"] * 0.015,
+                }
+
+    # Fallback (or prefer_steady_window=False): start at t0 = 0.000 s on first eval_seed
+    if chosen is None:
+        c0 = candidates[0]
+        rec_steps = min(int(c0["steps_executed"]), TRANSIENT_CTRL_STEPS)
+        padded = rec_steps < TRANSIENT_CTRL_STEPS
+        chosen = {
+            "base_init_qpos_24": c0["init_q24_t0"],
+            "base_init_qvel_23": c0["init_qv23_t0"],
+            "ctrl_sequence_134x17": c0["ctrl_transient"],
+            "source_eval_seed": c0["eval_seed"],
+            "source_window_type": "transient_fallback_0.000_to_2.010s",
+            "source_t0_s": 0.0,
+            "recorded_nonzero_ctrl_steps": rec_steps,
+            "zero_pad_used": padded,
+            "zero_pad_start_rel_s": (rec_steps * 0.015) if padded else math.nan,
+            "zero_pad_start_abs_s": (rec_steps * 0.015) if padded else math.nan,
+        }
+
+    return rows, chosen
+
+
 def evaluate_frozen_policy(
     model: ActorCritic,
     obs_rms: RunningMeanStd,
@@ -198,47 +462,11 @@ def evaluate_frozen_policy(
     condition_id: str,
     eval_seeds: list[int],
 ) -> tuple[list[dict[str, Any]], tuple[np.ndarray, np.ndarray, np.ndarray]]:
-    """Evaluate frozen deterministic policy + frozen obs_rms across paired perturbation seeds."""
-    model.eval()
-    env = SingleGaitEnv(condition_id=condition_id)
-    rows: list[dict[str, Any]] = []
-
-    saved_init_qpos24: np.ndarray | None = None
-    saved_init_qvel23: np.ndarray | None = None
-    saved_ctrl_134: np.ndarray | None = None
-
-    for s_eval in eval_seeds:
-        rng = np.random.default_rng(s_eval)
-        obs = env.reset(rng=rng)
-
-        if saved_init_qpos24 is None:
-            q24 = np.concatenate([env.data.qpos[:7], env.data.qpos[env.hinge_qpos_adrs]])
-            qv23 = env.data.qvel[env.iface.qvel_indices].copy()
-            saved_init_qpos24 = q24
-            saved_init_qvel23 = qv23
-            ctrl_buf = np.zeros((TRANSIENT_CTRL_STEPS, env.act_dim), dtype=np.float64)
-
-        ep_metrics: GaitEpisodeMetrics | None = None
-        for step_idx in range(MAX_EPISODE_CTRL_STEPS):
-            obs_norm = obs_rms.normalize(obs)
-            act = model.act_deterministic(obs_norm, device)
-            if s_eval == eval_seeds[0] and step_idx < TRANSIENT_CTRL_STEPS:
-                ctrl_buf[step_idx] = ACTION_SCALE * act
-            obs, _, term, trunc, info = env.step(act)
-            if term or trunc:
-                ep_metrics = info["episode_metrics"]
-                # If episode terminated before 134 steps, remaining open-loop controls stay 0.0
-                break
-
-        if s_eval == eval_seeds[0]:
-            saved_ctrl_134 = ctrl_buf
-
-        assert ep_metrics is not None
-        row = {"eval_seed": s_eval, **dataclasses.asdict(ep_metrics)}
-        rows.append(row)
-
-    assert saved_init_qpos24 is not None and saved_init_qvel23 is not None and saved_ctrl_134 is not None
-    return rows, (saved_init_qpos24, saved_init_qvel23, saved_ctrl_134)
+    """Backward-compatible wrapper returning (rows, (q24, qv23, ctrl_134))."""
+    rows, seg = evaluate_frozen_policy_and_extract_openloop(
+        model, obs_rms, device, condition_id, eval_seeds, prefer_steady_window=True
+    )
+    return rows, (seg["base_init_qpos_24"], seg["base_init_qvel_23"], seg["ctrl_sequence_134x17"])
 
 
 def run_ppo(
@@ -251,6 +479,8 @@ def run_ppo(
     n_workers: int | None = None,
     updates_override: int | None = None,
     out_dir: Path | None = None,
+    skip_video: bool = False,
+    halt_on_stagnation: bool = True,
 ) -> dict[str, Any]:
     is_smoke = mode == "smoke"
     total_updates = (
@@ -303,7 +533,7 @@ def run_ppo(
         auto_reset=True,
     )
 
-    # 3. Deterministic seeding (strictly fresh initialization)
+    # 3. Deterministic seeding (strictly fresh initialization; NO reuse of smoke weights)
     np.random.seed(seed)
     torch.manual_seed(seed)
     use_cuda = torch.cuda.is_available()
@@ -329,8 +559,13 @@ def run_ppo(
 
     completed_episodes: list[GaitEpisodeMetrics] = []
     train_log_rows: list[dict[str, Any]] = []
+    saved_ckpt_paths: list[Path] = []
     total_anomalies = 0
     total_warnings = 0
+    stagnation_streak = 0
+    stagnation_triggered = False
+    stagnation_trigger_update: int | None = None
+    updates_executed = 0
 
     try:
         raw_obs = vec_env.reset()
@@ -465,11 +700,38 @@ def run_ppo(
                     v_loss_val = float(v_loss.item())
                     ent_val = float(entropy_loss.item())
 
+            updates_executed = update
             t_up_elapsed = time.perf_counter() - t_up0
             cum_elapsed = time.perf_counter() - t_train_start
             ctrl_steps_done = update * batch_size
             recent_eps = completed_episodes[ep_start_idx:]
             window_eps = completed_episodes[-50:] if completed_episodes else []
+
+            mean_surv_now = float(np.mean([e.survival_time_s for e in window_eps])) if window_eps else math.nan
+            step_mean_vx_now = float(np.mean(step_vx_list))
+            step_mean_rvel_now = float(np.mean(step_r_vel))
+
+            # Pre-registered standing-stagnation monitor (P1_SPEC §3.2):
+            # survival > 6.0 s while step_mean_vx < 0.15 m/s and step_mean_rew_vel < 0.02 for >= 200 updates
+            if (
+                math.isfinite(mean_surv_now)
+                and mean_surv_now > STAGNATION_MIN_SURVIVAL_S
+                and step_mean_vx_now < STAGNATION_MAX_VX_MPS
+                and step_mean_rvel_now < STAGNATION_MAX_REW_VEL
+            ):
+                stagnation_streak += 1
+            else:
+                stagnation_streak = 0
+
+            if stagnation_streak >= STAGNATION_SUSTAINED_UPDATES and not stagnation_triggered:
+                stagnation_triggered = True
+                stagnation_trigger_update = update
+                print(
+                    f"[STAGNATION ALERT seed={seed} u={update}] Pre-registered standing local-optimum condition reached "
+                    f"({stagnation_streak} consecutive updates with surv={mean_surv_now:.2f}s > 6.0s, "
+                    f"vx={step_mean_vx_now:.4f}m/s < 0.15, r_vel={step_mean_rvel_now:.5f} < 0.02).",
+                    flush=True,
+                )
 
             row = {
                 "update": update,
@@ -481,14 +743,15 @@ def run_ppo(
                 "cumulative_ctrl_sps": ctrl_steps_done / max(cum_elapsed, 1e-9),
                 "lr": lr_now,
                 "episodes_finished_in_update": len(recent_eps),
-                "mean_survival_s": float(np.mean([e.survival_time_s for e in window_eps])) if window_eps else math.nan,
+                "mean_survival_s": mean_surv_now,
                 "mean_ep_vx_mps": float(np.mean([e.mean_vx_all_mps for e in window_eps])) if window_eps else math.nan,
-                "step_mean_vx_mps": float(np.mean(step_vx_list)),
+                "mean_ep_vx_steady_mps": _safe_nanmean([e.mean_vx_steady_mps for e in window_eps]) if window_eps else math.nan,
+                "step_mean_vx_mps": step_mean_vx_now,
                 "step_max_vx_mps": float(np.max(step_vx_list)),
                 "step_mean_rew_total": float(
-                    np.mean(step_r_vel) + np.mean(step_r_alive) - np.mean(step_c_ctrl) - np.mean(step_c_rate)
+                    step_mean_rvel_now + np.mean(step_r_alive) - np.mean(step_c_ctrl) - np.mean(step_c_rate)
                 ),
-                "step_mean_rew_vel": float(np.mean(step_r_vel)),
+                "step_mean_rew_vel": step_mean_rvel_now,
                 "step_mean_rew_alive": float(np.mean(step_r_alive)),
                 "step_mean_cost_ctrl": float(np.mean(step_c_ctrl)),
                 "step_mean_cost_rate": float(np.mean(step_c_rate)),
@@ -496,7 +759,9 @@ def run_ppo(
                 "mean_right_td": float(np.mean([e.right_touchdowns for e in window_eps])) if window_eps else math.nan,
                 "mean_alt_td": float(np.mean([e.alternating_touchdowns for e in window_eps])) if window_eps else math.nan,
                 "mean_foot_slip_m": float(np.mean([e.total_foot_slip_m for e in window_eps])) if window_eps else math.nan,
-                "mean_stance_s": float(np.mean([e.mean_stance_duration_s for e in window_eps])) if window_eps else math.nan,
+                "mean_foot_center_trans_m": float(np.mean([e.total_foot_center_trans_m for e in window_eps])) if window_eps else math.nan,
+                "mean_stance_s": _safe_nanmean([e.mean_stance_duration_s for e in window_eps]) if window_eps else math.nan,
+                "stagnation_streak_updates": stagnation_streak,
                 "pg_loss": pg_loss_val,
                 "v_loss": v_loss_val,
                 "entropy": ent_val,
@@ -506,18 +771,20 @@ def run_ppo(
             }
             train_log_rows.append(row)
 
-            if is_smoke or update == 1 or update % 5 == 0 or update == total_updates:
+            if is_smoke or update == 1 or update % 5 == 0 or update == total_updates or stagnation_triggered:
                 print(
-                    f"[{mode} u={update:4d}/{total_updates}] steps={ctrl_steps_done:8d} "
+                    f"[{mode} s={seed} u={update:4d}/{total_updates}] steps={ctrl_steps_done:8d} "
                     f"sps={row['cumulative_ctrl_sps']:7.1f} surv={row['mean_survival_s']:.3f}s "
                     f"vx={row['step_mean_vx_mps']:+.3f}m/s r_vel={row['step_mean_rew_vel']:.4f} "
-                    f"r_alive={row['step_mean_rew_alive']:.3f} slip={row['mean_foot_slip_m']:.3f}m",
+                    f"r_alive={row['step_mean_rew_alive']:.3f} slip={row['mean_foot_slip_m']:.3f}m "
+                    f"stag={stagnation_streak}",
                     flush=True,
                 )
 
-            if (not is_smoke) and (update % 60 == 0 or update == total_updates):
+            if (not is_smoke) and (update % 60 == 0 or update == total_updates or (stagnation_triggered and halt_on_stagnation)):
+                ckpt_p = out_dir / f"ckpt_update_{update:04d}.pt"
                 save_atomic_checkpoint(
-                    out_dir / f"ckpt_update_{update:04d}.pt",
+                    ckpt_p,
                     model,
                     obs_rms,
                     update_idx=update,
@@ -526,73 +793,137 @@ def run_ppo(
                     condition_id=condition_id,
                     is_smoke_only=False,
                 )
+                saved_ckpt_paths.append(ckpt_p)
+
+            if (not is_smoke) and stagnation_triggered and halt_on_stagnation:
+                break
 
         total_train_wall_s = time.perf_counter() - t_train_start
     finally:
         vec_env.close()
 
     # 3. Verify atomic checkpoint round-trip (weights + obs_rms) and immediately quarantine/clean smoke weights
-    tmp_ckpt = out_dir / "_tmp_smoke_roundtrip.pt" if is_smoke else (out_dir / f"ckpt_update_{total_updates:04d}.pt")
+    last_ckpt = out_dir / "_tmp_smoke_roundtrip.pt" if is_smoke else saved_ckpt_paths[-1]
     if is_smoke:
         save_atomic_checkpoint(
-            tmp_ckpt,
+            last_ckpt,
             model,
             obs_rms,
-            update_idx=total_updates,
-            control_steps=total_updates * batch_size,
+            update_idx=updates_executed,
+            control_steps=updates_executed * batch_size,
             seed=seed,
             condition_id=condition_id,
             is_smoke_only=True,
         )
-    restored_model, restored_rms, _ = load_atomic_checkpoint(tmp_ckpt, device, allow_smoke=is_smoke)
+    restored_last_model, restored_last_rms, _ = load_atomic_checkpoint(last_ckpt, device, allow_smoke=is_smoke)
     probe_obs = np.linspace(-0.2, 0.2, 62, dtype=np.float64)
     a_orig = model.act_deterministic(obs_rms.normalize(probe_obs), device)
-    a_rest = restored_model.act_deterministic(restored_rms.normalize(probe_obs), device)
+    a_rest = restored_last_model.act_deterministic(restored_last_rms.normalize(probe_obs), device)
     ckpt_roundtrip_max_diff = float(np.max(np.abs(a_orig - a_rest)))
 
-    # Verify full-mode guard blocks loading smoke checkpoint, then delete smoke checkpoint so it can NEVER be reused!
     smoke_guard_verified = False
     if is_smoke:
         try:
-            _ = load_atomic_checkpoint(tmp_ckpt, device, allow_smoke=False)
+            _ = load_atomic_checkpoint(last_ckpt, device, allow_smoke=False)
         except RuntimeError:
             smoke_guard_verified = True
-        tmp_ckpt.unlink(missing_ok=True)
+        last_ckpt.unlink(missing_ok=True)
     else:
         smoke_guard_verified = True
 
-    # 4. Deterministic evaluation across eval seeds 100..109 & 134-step open-loop torque replay
+    # 4. Validation-only checkpoint selection (seed_val = 50..54; strictly NEVER touches 100..109)
     t_eval0 = time.perf_counter()
-    eval_seeds = list(range(100, 110))
-    eval_rows_m1, (q24_0, qv23_0, ctrl_134) = evaluate_frozen_policy(
-        restored_model, restored_rms, device, condition_id, eval_seeds
-    )
-    replay_rows = run_open_loop_torque_replay(q24_0, qv23_0, ctrl_134)
+    selected_ckpt_summary: dict[str, Any]
+    if is_smoke:
+        eval_model, eval_rms = restored_last_model, restored_last_rms
+        selected_ckpt_summary = {
+            "selection_mode": "smoke_final_ephemeral",
+            "selected_update_idx": updates_executed,
+            "selected_control_steps": updates_executed * batch_size,
+        }
+    else:
+        best_ckpt_path, df_val_sel, best_val_row = select_representative_checkpoint(
+            saved_ckpt_paths,
+            device,
+            condition_id=condition_id,
+            val_seeds=VALIDATION_SEEDS,
+        )
+        df_val_sel.to_csv(out_dir / "val_checkpoint_selection.csv", index=False)
+        # Copy selected checkpoint to canonical filename selected_checkpoint.pt (gitignored via *.pt)
+        import shutil
 
-    # Render verification MP4 on M1 (seed_eval=100)
-    video_path = out_dir / f"{mode}_seed{seed}_{condition_id}_eval100.mp4"
-    video_info = render_policy_video_mp4(
+        selected_canonical = out_dir / "selected_checkpoint.pt"
+        if best_ckpt_path.resolve() != selected_canonical.resolve():
+            shutil.copy2(best_ckpt_path, selected_canonical)
+        eval_model, eval_rms, _ = load_atomic_checkpoint(selected_canonical, device, allow_smoke=False)
+        selected_ckpt_summary = {
+            "selection_mode": "validation_seeds_50_to_54_lexicographic",
+            "selected_checkpoint_file": best_ckpt_path.name,
+            "selected_update_idx": int(best_val_row["update_idx"]),
+            "selected_control_steps": int(best_val_row["control_steps"]),
+            "val_gait_candidates": int(best_val_row["val_gait_candidates"]),
+            "val_gait_pass_rate": float(best_val_row["val_gait_pass_rate"]),
+            "val_passed_mean_abs_vx_err_mps": float(best_val_row["val_passed_mean_abs_vx_err_mps"]),
+            "val_mean_vx_steady_mps": float(best_val_row["val_mean_vx_steady_mps"]),
+            "val_mean_survival_s": float(best_val_row["val_mean_survival_s"]),
+        }
+        print(
+            f"[val-select seed={seed}] Chosen {best_ckpt_path.name} "
+            f"(update={best_val_row['update_idx']}, val_pass={best_val_row['val_gait_candidates']}/5, "
+            f"val_vx_steady={best_val_row['val_mean_vx_steady_mps']:.3f} m/s, "
+            f"val_surv={best_val_row['val_mean_survival_s']:.3f} s)",
+            flush=True,
+        )
+
+    # 5. Deterministic M1 evaluation across eval seeds 100..109 & steady-window 134-step open-loop replay
+    eval_rows_m1, openloop_seg = evaluate_frozen_policy_and_extract_openloop(
+        eval_model,
+        eval_rms,
+        device,
         condition_id,
-        lambda ob: restored_model.act_deterministic(restored_rms.normalize(ob), device),
-        video_path,
-        seed_eval=100,
+        FINAL_EVAL_SEEDS,
+        prefer_steady_window=(not is_smoke),
     )
-    try:
-        video_info["video_path"] = str(video_path.resolve().relative_to(V01_DIR.resolve()))
-    except ValueError:
-        video_info["video_path"] = video_path.name
+    replay_detail = run_open_loop_torque_replay_detailed(
+        openloop_seg["base_init_qpos_24"],
+        openloop_seg["base_init_qvel_23"],
+        openloop_seg["ctrl_sequence_134x17"],
+        source_eval_seed=openloop_seg["source_eval_seed"],
+        source_window_type=openloop_seg["source_window_type"],
+        source_t0_s=openloop_seg["source_t0_s"],
+        recorded_nonzero_ctrl_steps=openloop_seg["recorded_nonzero_ctrl_steps"],
+        zero_pad_used=openloop_seg["zero_pad_used"],
+        zero_pad_start_rel_s=openloop_seg["zero_pad_start_rel_s"],
+        zero_pad_start_abs_s=openloop_seg["zero_pad_start_abs_s"],
+    )
+
+    video_info: dict[str, Any] | None = None
+    if not skip_video:
+        video_path = out_dir / f"{mode}_seed{seed}_{condition_id}_eval100.mp4"
+        video_info = render_policy_video_mp4(
+            condition_id,
+            lambda ob: eval_model.act_deterministic(eval_rms.normalize(ob), device),
+            video_path,
+            seed_eval=100,
+        )
+        try:
+            video_info["video_path"] = str(video_path.resolve().relative_to(V01_DIR.resolve()))
+        except ValueError:
+            video_info["video_path"] = video_path.name
     t_eval_elapsed = time.perf_counter() - t_eval0
 
     # Save structured logs
     df_train = pd.DataFrame(train_log_rows)
     df_eval = pd.DataFrame(eval_rows_m1)
-    df_replay = pd.DataFrame(replay_rows)
+    df_replay = pd.DataFrame(replay_detail["condition_rows"])
+    df_pelvis_ts = replay_detail["pelvis_timeseries_df"]
 
     df_train.to_csv(out_dir / "training_log.csv", index=False)
     df_eval.to_csv(out_dir / "eval_episodes_M1.csv", index=False)
     df_replay.to_csv(out_dir / "openloop_replay_134steps.csv", index=False)
+    df_pelvis_ts.to_csv(out_dir / "openloop_pelvis_interaction_1ms.csv", index=False)
 
-    total_ctrl_steps = total_updates * batch_size
+    total_ctrl_steps = updates_executed * batch_size
     sustained_ctrl_sps = total_ctrl_steps / max(total_train_wall_s, 1e-9)
 
     summary = {
@@ -604,6 +935,13 @@ def run_ppo(
         "is_smoke_weights_deleted": is_smoke,
         "smoke_reuse_guard_verified": smoke_guard_verified,
         "checkpoint_roundtrip_max_action_diff": ckpt_roundtrip_max_diff,
+        "stagnation_monitor": {
+            "triggered": stagnation_triggered,
+            "trigger_update": stagnation_trigger_update,
+            "final_streak_updates": stagnation_streak,
+            "threshold_updates": STAGNATION_SUSTAINED_UPDATES,
+        },
+        "checkpoint_selection": selected_ckpt_summary,
         "host_platform": platform.platform(),
         "cpu_count": os.cpu_count(),
         "n_workers": n_workers,
@@ -613,7 +951,8 @@ def run_ppo(
         "device_name": device_name,
         "parallel_bit_exactness": bit_check,
         "parallel_bit_check_time_s": t_bit_elapsed,
-        "updates_completed": total_updates,
+        "updates_completed": updates_executed,
+        "target_updates": total_updates,
         "total_control_steps": total_ctrl_steps,
         "total_physics_steps": total_ctrl_steps * 15,
         "train_wall_time_s": total_train_wall_s,
@@ -625,10 +964,11 @@ def run_ppo(
         "mujoco_warnings": total_warnings,
         "eval_M1_10seeds_summary": {
             "gait_candidate_rate": float(df_eval["is_gait_candidate"].mean()),
+            "n_steady_window_reached": int(df_eval["steady_window_reached"].sum()),
             "mean_survival_time_s": float(df_eval["survival_time_s"].mean()),
             "std_survival_time_s": float(df_eval["survival_time_s"].std(ddof=0)),
             "mean_vx_all_mps": float(df_eval["mean_vx_all_mps"].mean()),
-            "mean_vx_steady_mps": float(df_eval["mean_vx_steady_mps"].mean()),
+            "mean_vx_steady_mps": _safe_nanmean(df_eval["mean_vx_steady_mps"]),
             "mean_forward_distance_m": float(df_eval["forward_distance_m"].mean()),
             "mean_rew_total": float(df_eval["rew_total_sum"].mean()),
             "mean_rew_vel": float(df_eval["rew_vel_sum"].mean()),
@@ -640,11 +980,13 @@ def run_ppo(
             "mean_alternating_touchdowns": float(df_eval["alternating_touchdowns"].mean()),
             "mean_left_stance_time_s": float(df_eval["left_stance_time_s"].mean()),
             "mean_right_stance_time_s": float(df_eval["right_stance_time_s"].mean()),
+            "mean_total_foot_center_trans_m": float(df_eval["total_foot_center_trans_m"].mean()),
             "mean_total_foot_slip_m": float(df_eval["total_foot_slip_m"].mean()),
             "locomotion_modes": df_eval["locomotion_mode"].value_counts().to_dict(),
         },
         "openloop_replay_max_ctrl_diff": float(df_replay["max_ctrl_diff_vs_M1"].max()),
         "openloop_replay_max_torque_diff_nm": float(df_replay["max_actual_torque_diff_nm_vs_M1"].max()),
+        "openloop_interaction_summary": replay_detail["interaction_summary"],
         "video": video_info,
     }
     (out_dir / "summary.json").write_text(
@@ -663,6 +1005,8 @@ def main() -> None:
     parser.add_argument("--n-workers", type=int, default=None)
     parser.add_argument("--updates", type=int, default=None)
     parser.add_argument("--out-dir", type=Path, default=None)
+    parser.add_argument("--skip-video", action="store_true")
+    parser.add_argument("--no-halt-on-stagnation", action="store_true")
     args = parser.parse_args()
 
     summary = run_ppo(
@@ -674,11 +1018,14 @@ def main() -> None:
         n_workers=args.n_workers,
         updates_override=args.updates,
         out_dir=args.out_dir,
+        skip_video=args.skip_video,
+        halt_on_stagnation=(not args.no_halt_on_stagnation),
     )
     print(
-        f"[gait-v01 {summary['mode']}] DONE: {summary['total_control_steps']} ctrl steps "
+        f"[gait-v01 {summary['mode']} seed={summary['seed']}] DONE: {summary['total_control_steps']} ctrl steps "
         f"in {summary['train_wall_time_s']:.2f}s ({summary['measured_ctrl_steps_per_sec']:.1f} ctrl_steps/s) "
-        f"on {summary['device_name']} (workers={summary['n_workers']})"
+        f"on {summary['device_name']} (workers={summary['n_workers']})",
+        flush=True,
     )
 
 

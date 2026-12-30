@@ -1,0 +1,80 @@
+{
+  "series_id": "gait-v01",
+  "base_id": "B0",
+  "suite": "p1_eval_refinements_and_invariance_regression",
+  "n_tests": 6,
+  "n_passed": 6,
+  "all_passed": true,
+  "results": [
+    {
+      "test": "spherical_foot_pure_rolling_vs_sliding",
+      "passed": true,
+      "pure_rolling_200ms": {
+        "foot_center_trans_m": 0.149805833164511,
+        "true_contact_slip_m": 4.4695387853837404e-05,
+        "slip_to_center_ratio": 0.00029835545725882817
+      },
+      "pure_sliding_200ms": {
+        "foot_center_trans_m": 0.14999804168708222,
+        "true_contact_slip_m": 0.14999803188218636,
+        "abs_diff_m": 9.804895867437935e-09
+      },
+      "m1_articulated_check": {
+        "glide_0p60_tangential_speed_mps": 0.6,
+        "pivot_roll_foot_center_speed_mps": 0.2770533915834251,
+        "pivot_roll_contact_tangential_speed_mps": 0.0
+      }
+    },
+    {
+      "test": "unreached_steady_window_nan_vs_zero_speed",
+      "passed": true,
+      "early_fall_survival_s": 0.615,
+      "early_fall_mean_vx_steady_is_nan": true,
+      "early_fall_step_width_is_nan": true,
+      "standing_150steps_mean_vx_steady_mps": 0.0
+    },
+    {
+      "test": "openloop_torque_replay_and_synchronized_interaction",
+      "passed": true,
+      "max_ctrl_diff": 0.0,
+      "max_torque_diff_nm": 0.0,
+      "zero_pad_used": true,
+      "zero_pad_start_rel_s": 0.615,
+      "common_4cond_prefall_duration_s": 0.601,
+      "sync_peak_norm_mm": 0.010046987047156238,
+      "max_timeseries_formula_diff_mm": 0.0018569999999988596
+    },
+    {
+      "test": "validation_checkpoint_selector_and_eval_seed_guard",
+      "passed": true,
+      "val_seeds_tested": [
+        50,
+        51,
+        52,
+        53,
+        54
+      ],
+      "selected_checkpoint": "ckpt_update_0120.pt",
+      "eval_seed_100_rejected": true
+    },
+    {
+      "test": "natupy_1ms_kinematics_and_accelerations",
+      "passed": true,
+      "n_substeps_recorded": 15,
+      "max_linacc_vs_central_fd_mps2": 0.0012920918876664356,
+      "max_angacc_vs_central_fd_rads2": 0.0204660557607923,
+      "max_quaternion_unit_norm_err": 1.1102230246251565e-16,
+      "max_proper_gravity_mag_err_mps2": 3.552713678800501e-15
+    },
+    {
+      "test": "training_rollout_and_reward_bit_invariance",
+      "passed": true,
+      "max_obs_diff": 0.0,
+      "max_rew_diff": 0.0,
+      "max_qpos_diff": 0.0,
+      "max_qvel_diff": 0.0,
+      "termination_mismatches": 0,
+      "parallel_vecenv_bit_exact": true
+    }
+  ]
+}
