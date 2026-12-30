@@ -1,0 +1,1327 @@
+{
+  "series_id": "gait-v01",
+  "python_version": "3.12.16",
+  "platform": "Linux-6.18.65-x86_64-with-glibc2.39",
+  "packages": {
+    "gymnasium": "1.4.0",
+    "mujoco": "4.2.0",
+    "numpy": "2.6.0",
+    "scipy": "1.18.1",
+    "pandas": "3.1.2",
+    "matplotlib": "3.11.2",
+    "PyYAML": "6.0.5"
+  },
+  "base_xml_filename": "humanoid.xml",
+  "base_xml_sha256": "85816f372c826d2094b4a598918233bd9c5843b2439119eece2733bdc2e0d073",
+  "base_original_timestep_s": 0.003,
+  "base_integrator": 1,
+  "base_gravity_mps2": [
+    0.0,
+    0.0,
+    -9.81
+  ],
+  "base_total_mass_kg": 42.11603049212989,
+  "nq": 24,
+  "nv": 23,
+  "nu": 17,
+  "nbody": 14,
+  "ngeom": 18,
+  "bodies": [
+    {
+      "id": 0,
+      "name": "world",
+      "parent": null,
+      "mass_kg": 0.0,
+      "local_pos_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "local_quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "upright_world_pos_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "upright_world_com_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "principal_inertia_kgm2": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "upright_g_local_mps2": [
+        0.0,
+        0.0,
+        -9.81
+      ]
+    },
+    {
+      "id": 1,
+      "name": "torso",
+      "parent": "world",
+      "mass_kg": 8.907462370478262,
+      "local_pos_m": [
+        0.0,
+        0.0,
+        1.4
+      ],
+      "local_quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "upright_world_pos_m": [
+        0.0,
+        0.0,
+        1.4
+      ],
+      "upright_world_com_m": [
+        -0.0025393839642605218,
+        0.0,
+        1.434662591112156
+      ],
+      "principal_inertia_kgm2": [
+        0.173241525045228,
+        0.15401014056466444,
+        0.041119154937622956
+      ],
+      "upright_g_local_mps2": [
+        0.0,
+        0.0,
+        -9.81
+      ]
+    },
+    {
+      "id": 2,
+      "name": "lwaist",
+      "parent": "torso",
+      "mass_kg": 2.261946710584651,
+      "local_pos_m": [
+        -0.01,
+        0.0,
+        -0.26
+      ],
+      "local_quat_wxyz": [
+        0.9999980000060001,
+        0.0,
+        -0.0019999960000120004,
+        0.0
+      ],
+      "upright_world_pos_m": [
+        -0.01,
+        0.0,
+        1.14
+      ],
+      "upright_world_com_m": [
+        -0.01,
+        0.0,
+        1.14
+      ],
+      "principal_inertia_kgm2": [
+        0.00985303987130674,
+        0.00985303987130674,
+        0.003745783752728182
+      ],
+      "upright_g_local_mps2": [
+        -0.03923984304062786,
+        0.0,
+        -9.809921520313923
+      ]
+    },
+    {
+      "id": 3,
+      "name": "pelvis",
+      "parent": "lwaist",
+      "mass_kg": 6.616194128460103,
+      "local_pos_m": [
+        0.0,
+        0.0,
+        -0.165
+      ],
+      "local_quat_wxyz": [
+        0.9999980000060001,
+        0.0,
+        -0.0019999960000120004,
+        0.0
+      ],
+      "upright_world_pos_m": [
+        -0.00934000263998944,
+        0.0,
+        0.97500131999472
+      ],
+      "upright_world_com_m": [
+        -0.029339362645109425,
+        0.0,
+        0.9748413219147072
+      ],
+      "principal_inertia_kgm2": [
+        0.05231797918580651,
+        0.05231797918580651,
+        0.0243221474922391
+      ],
+      "upright_g_local_mps2": [
+        -0.07847905824627845,
+        0.0,
+        -9.809686082511353
+      ]
+    },
+    {
+      "id": 4,
+      "name": "right_thigh",
+      "parent": "pelvis",
+      "mass_kg": 4.751750928806242,
+      "local_pos_m": [
+        0.0,
+        -0.1,
+        -0.04
+      ],
+      "local_quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "upright_world_pos_m": [
+        -0.00902000647996384,
+        -0.10000000000000009,
+        0.93500259998448
+      ],
+      "upright_world_com_m": [
+        -0.007660022799855039,
+        -0.09500000000000008,
+        0.7650080399409601
+      ],
+      "principal_inertia_kgm2": [
+        0.07495165386519198,
+        0.07495165386519198,
+        0.008227431345527045
+      ],
+      "upright_g_local_mps2": [
+        -0.07847905824627845,
+        0.0,
+        -9.809686082511353
+      ]
+    },
+    {
+      "id": 5,
+      "name": "right_shin",
+      "parent": "right_thigh",
+      "mass_kg": 2.7556961671836424,
+      "local_pos_m": [
+        0.0,
+        0.01,
+        -0.403
+      ],
+      "local_quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "upright_world_pos_m": [
+        -0.005796045167705918,
+        -0.09000000000000008,
+        0.5320154958813123
+      ],
+      "upright_world_com_m": [
+        -0.004596059567609918,
+        -0.09000000000000008,
+        0.38202029584291236
+      ],
+      "principal_inertia_kgm2": [
+        0.032608015464339946,
+        0.032608015464339946,
+        0.0031898902930933832
+      ],
+      "upright_g_local_mps2": [
+        -0.07847905824627845,
+        0.0,
+        -9.809686082511353
+      ]
+    },
+    {
+      "id": 6,
+      "name": "right_foot",
+      "parent": "right_shin",
+      "mass_kg": 1.7671458676442586,
+      "local_pos_m": [
+        0.0,
+        0.0,
+        -0.45
+      ],
+      "local_quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "upright_world_pos_m": [
+        -0.0021960883674179165,
+        -0.09000000000000008,
+        0.08202989576611258
+      ],
+      "upright_world_com_m": [
+        -0.002996078767481917,
+        -0.09000000000000008,
+        0.18202669579171252
+      ],
+      "principal_inertia_kgm2": [
+        0.003976078202199582,
+        0.003976078202199582,
+        0.003976078202199582
+      ],
+      "upright_g_local_mps2": [
+        -0.07847905824627845,
+        0.0,
+        -9.809686082511353
+      ]
+    },
+    {
+      "id": 7,
+      "name": "left_thigh",
+      "parent": "pelvis",
+      "mass_kg": 4.751750928806242,
+      "local_pos_m": [
+        0.0,
+        0.1,
+        -0.04
+      ],
+      "local_quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "upright_world_pos_m": [
+        -0.00902000647996384,
+        0.10000000000000009,
+        0.93500259998448
+      ],
+      "upright_world_com_m": [
+        -0.007660022799855039,
+        0.09500000000000008,
+        0.7650080399409601
+      ],
+      "principal_inertia_kgm2": [
+        0.07495165386519198,
+        0.07495165386519198,
+        0.008227431345527045
+      ],
+      "upright_g_local_mps2": [
+        -0.07847905824627845,
+        0.0,
+        -9.809686082511353
+      ]
+    },
+    {
+      "id": 8,
+      "name": "left_shin",
+      "parent": "left_thigh",
+      "mass_kg": 2.7556961671836424,
+      "local_pos_m": [
+        0.0,
+        -0.01,
+        -0.403
+      ],
+      "local_quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "upright_world_pos_m": [
+        -0.005796045167705918,
+        0.09000000000000008,
+        0.5320154958813123
+      ],
+      "upright_world_com_m": [
+        -0.004596059567609918,
+        0.09000000000000008,
+        0.38202029584291236
+      ],
+      "principal_inertia_kgm2": [
+        0.032608015464339946,
+        0.032608015464339946,
+        0.0031898902930933832
+      ],
+      "upright_g_local_mps2": [
+        -0.07847905824627845,
+        0.0,
+        -9.809686082511353
+      ]
+    },
+    {
+      "id": 9,
+      "name": "left_foot",
+      "parent": "left_shin",
+      "mass_kg": 1.7671458676442586,
+      "local_pos_m": [
+        0.0,
+        0.0,
+        -0.45
+      ],
+      "local_quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "upright_world_pos_m": [
+        -0.0021960883674179165,
+        0.09000000000000008,
+        0.08202989576611258
+      ],
+      "upright_world_com_m": [
+        -0.002996078767481917,
+        0.09000000000000008,
+        0.18202669579171252
+      ],
+      "principal_inertia_kgm2": [
+        0.003976078202199582,
+        0.003976078202199582,
+        0.003976078202199582
+      ],
+      "upright_g_local_mps2": [
+        -0.07847905824627845,
+        0.0,
+        -9.809686082511353
+      ]
+    },
+    {
+      "id": 10,
+      "name": "right_upper_arm",
+      "parent": "torso",
+      "mass_kg": 1.6610804848382084,
+      "local_pos_m": [
+        0.0,
+        -0.17,
+        0.06
+      ],
+      "local_quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "upright_world_pos_m": [
+        0.0,
+        -0.17,
+        1.46
+      ],
+      "upright_world_com_m": [
+        0.08,
+        -0.25,
+        1.38
+      ],
+      "principal_inertia_kgm2": [
+        0.015905542379591853,
+        0.015905542379591853,
+        0.0012859711761735542
+      ],
+      "upright_g_local_mps2": [
+        0.0,
+        0.0,
+        -9.81
+      ]
+    },
+    {
+      "id": 11,
+      "name": "right_lower_arm",
+      "parent": "right_upper_arm",
+      "mass_kg": 1.2295401928310803,
+      "local_pos_m": [
+        0.18,
+        -0.18,
+        -0.18
+      ],
+      "local_quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "upright_world_pos_m": [
+        0.18,
+        -0.35,
+        1.28
+      ],
+      "upright_world_com_m": [
+        0.2896231336887125,
+        -0.2403768663112875,
+        1.3896231336887126
+      ],
+      "principal_inertia_kgm2": [
+        0.013667228332107461,
+        0.013667228332107465,
+        0.0006215610823377786
+      ],
+      "upright_g_local_mps2": [
+        0.0,
+        0.0,
+        -9.81
+      ]
+    },
+    {
+      "id": 12,
+      "name": "left_upper_arm",
+      "parent": "torso",
+      "mass_kg": 1.6610804848382084,
+      "local_pos_m": [
+        0.0,
+        0.17,
+        0.06
+      ],
+      "local_quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "upright_world_pos_m": [
+        0.0,
+        0.17,
+        1.46
+      ],
+      "upright_world_com_m": [
+        0.08,
+        0.25,
+        1.38
+      ],
+      "principal_inertia_kgm2": [
+        0.015905542379591853,
+        0.015905542379591853,
+        0.0012859711761735542
+      ],
+      "upright_g_local_mps2": [
+        0.0,
+        0.0,
+        -9.81
+      ]
+    },
+    {
+      "id": 13,
+      "name": "left_lower_arm",
+      "parent": "left_upper_arm",
+      "mass_kg": 1.2295401928310803,
+      "local_pos_m": [
+        0.18,
+        0.18,
+        -0.18
+      ],
+      "local_quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "upright_world_pos_m": [
+        0.18,
+        0.35,
+        1.28
+      ],
+      "upright_world_com_m": [
+        0.2896231336887125,
+        0.2403768663112875,
+        1.3896231336887126
+      ],
+      "principal_inertia_kgm2": [
+        0.013667228332107463,
+        0.013667228332107465,
+        0.0006215610823377783
+      ],
+      "upright_g_local_mps2": [
+        0.0,
+        0.0,
+        -9.81
+      ]
+    }
+  ],
+  "joints": [
+    {
+      "id": 0,
+      "name": "root",
+      "body": "torso",
+      "type": "free",
+      "qpos_adr": 0,
+      "dof_adr": 0,
+      "axis_local": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limited": false,
+      "range_rad": [
+        0.0,
+        0.0
+      ],
+      "range_deg": [
+        0.0,
+        0.0
+      ],
+      "stiffness": 0.0,
+      "damping": 0.0,
+      "armature": 0.0,
+      "frictionloss": 0.0
+    },
+    {
+      "id": 1,
+      "name": "abdomen_z",
+      "body": "lwaist",
+      "type": "hinge",
+      "qpos_adr": 7,
+      "dof_adr": 6,
+      "axis_local": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.065
+      ],
+      "limited": true,
+      "range_rad": [
+        -0.7853981633974483,
+        0.7853981633974483
+      ],
+      "range_deg": [
+        -45.0,
+        45.0
+      ],
+      "stiffness": 20.0,
+      "damping": 5.0,
+      "armature": 0.02,
+      "frictionloss": 0.0
+    },
+    {
+      "id": 2,
+      "name": "abdomen_y",
+      "body": "lwaist",
+      "type": "hinge",
+      "qpos_adr": 8,
+      "dof_adr": 7,
+      "axis_local": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.065
+      ],
+      "limited": true,
+      "range_rad": [
+        -1.3089969389957472,
+        0.5235987755982988
+      ],
+      "range_deg": [
+        -75.0,
+        29.999999999999996
+      ],
+      "stiffness": 10.0,
+      "damping": 5.0,
+      "armature": 0.02,
+      "frictionloss": 0.0
+    },
+    {
+      "id": 3,
+      "name": "abdomen_x",
+      "body": "pelvis",
+      "type": "hinge",
+      "qpos_adr": 9,
+      "dof_adr": 8,
+      "axis_local": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "limited": true,
+      "range_rad": [
+        -0.6108652381980153,
+        0.6108652381980153
+      ],
+      "range_deg": [
+        -35.0,
+        35.0
+      ],
+      "stiffness": 10.0,
+      "damping": 5.0,
+      "armature": 0.02,
+      "frictionloss": 0.0
+    },
+    {
+      "id": 4,
+      "name": "right_hip_x",
+      "body": "right_thigh",
+      "type": "hinge",
+      "qpos_adr": 10,
+      "dof_adr": 9,
+      "axis_local": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        -0.4363323129985824,
+        0.08726646259971647
+      ],
+      "range_deg": [
+        -25.0,
+        5.0
+      ],
+      "stiffness": 10.0,
+      "damping": 5.0,
+      "armature": 0.01,
+      "frictionloss": 0.0
+    },
+    {
+      "id": 5,
+      "name": "right_hip_z",
+      "body": "right_thigh",
+      "type": "hinge",
+      "qpos_adr": 11,
+      "dof_adr": 10,
+      "axis_local": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        -1.0471975511965976,
+        0.6108652381980153
+      ],
+      "range_deg": [
+        -59.99999999999999,
+        35.0
+      ],
+      "stiffness": 10.0,
+      "damping": 5.0,
+      "armature": 0.01,
+      "frictionloss": 0.0
+    },
+    {
+      "id": 6,
+      "name": "right_hip_y",
+      "body": "right_thigh",
+      "type": "hinge",
+      "qpos_adr": 12,
+      "dof_adr": 11,
+      "axis_local": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        -1.9198621771937625,
+        0.3490658503988659
+      ],
+      "range_deg": [
+        -110.0,
+        20.0
+      ],
+      "stiffness": 20.0,
+      "damping": 5.0,
+      "armature": 0.008,
+      "frictionloss": 0.0
+    },
+    {
+      "id": 7,
+      "name": "right_knee",
+      "body": "right_shin",
+      "type": "hinge",
+      "qpos_adr": 13,
+      "dof_adr": 12,
+      "axis_local": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.02
+      ],
+      "limited": true,
+      "range_rad": [
+        -2.792526803190927,
+        -0.03490658503988659
+      ],
+      "range_deg": [
+        -160.0,
+        -2.0
+      ],
+      "stiffness": 0.0,
+      "damping": 1.0,
+      "armature": 0.006,
+      "frictionloss": 0.0
+    },
+    {
+      "id": 8,
+      "name": "left_hip_x",
+      "body": "left_thigh",
+      "type": "hinge",
+      "qpos_adr": 14,
+      "dof_adr": 13,
+      "axis_local": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        -0.4363323129985824,
+        0.08726646259971647
+      ],
+      "range_deg": [
+        -25.0,
+        5.0
+      ],
+      "stiffness": 10.0,
+      "damping": 5.0,
+      "armature": 0.01,
+      "frictionloss": 0.0
+    },
+    {
+      "id": 9,
+      "name": "left_hip_z",
+      "body": "left_thigh",
+      "type": "hinge",
+      "qpos_adr": 15,
+      "dof_adr": 14,
+      "axis_local": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        -1.0471975511965976,
+        0.6108652381980153
+      ],
+      "range_deg": [
+        -59.99999999999999,
+        35.0
+      ],
+      "stiffness": 10.0,
+      "damping": 5.0,
+      "armature": 0.01,
+      "frictionloss": 0.0
+    },
+    {
+      "id": 10,
+      "name": "left_hip_y",
+      "body": "left_thigh",
+      "type": "hinge",
+      "qpos_adr": 16,
+      "dof_adr": 15,
+      "axis_local": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        -1.9198621771937625,
+        0.3490658503988659
+      ],
+      "range_deg": [
+        -110.0,
+        20.0
+      ],
+      "stiffness": 20.0,
+      "damping": 5.0,
+      "armature": 0.01,
+      "frictionloss": 0.0
+    },
+    {
+      "id": 11,
+      "name": "left_knee",
+      "body": "left_shin",
+      "type": "hinge",
+      "qpos_adr": 17,
+      "dof_adr": 16,
+      "axis_local": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.02
+      ],
+      "limited": true,
+      "range_rad": [
+        -2.792526803190927,
+        -0.03490658503988659
+      ],
+      "range_deg": [
+        -160.0,
+        -2.0
+      ],
+      "stiffness": 1.0,
+      "damping": 1.0,
+      "armature": 0.006,
+      "frictionloss": 0.0
+    },
+    {
+      "id": 12,
+      "name": "right_shoulder1",
+      "body": "right_upper_arm",
+      "type": "hinge",
+      "qpos_adr": 18,
+      "dof_adr": 17,
+      "axis_local": [
+        0.8164965809277261,
+        0.4082482904638631,
+        0.4082482904638631
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        -1.4835298641951802,
+        1.0471975511965976
+      ],
+      "range_deg": [
+        -85.0,
+        59.99999999999999
+      ],
+      "stiffness": 1.0,
+      "damping": 1.0,
+      "armature": 0.0068,
+      "frictionloss": 0.0
+    },
+    {
+      "id": 13,
+      "name": "right_shoulder2",
+      "body": "right_upper_arm",
+      "type": "hinge",
+      "qpos_adr": 19,
+      "dof_adr": 18,
+      "axis_local": [
+        0.0,
+        -0.7071067811865475,
+        0.7071067811865475
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        -1.4835298641951802,
+        1.0471975511965976
+      ],
+      "range_deg": [
+        -85.0,
+        59.99999999999999
+      ],
+      "stiffness": 1.0,
+      "damping": 1.0,
+      "armature": 0.0051,
+      "frictionloss": 0.0
+    },
+    {
+      "id": 14,
+      "name": "right_elbow",
+      "body": "right_lower_arm",
+      "type": "hinge",
+      "qpos_adr": 20,
+      "dof_adr": 19,
+      "axis_local": [
+        0.0,
+        -0.7071067811865475,
+        0.7071067811865475
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        -1.5707963267948966,
+        0.8726646259971648
+      ],
+      "range_deg": [
+        -90.0,
+        50.0
+      ],
+      "stiffness": 0.0,
+      "damping": 1.0,
+      "armature": 0.0028,
+      "frictionloss": 0.0
+    },
+    {
+      "id": 15,
+      "name": "left_shoulder1",
+      "body": "left_upper_arm",
+      "type": "hinge",
+      "qpos_adr": 21,
+      "dof_adr": 20,
+      "axis_local": [
+        0.8164965809277261,
+        -0.4082482904638631,
+        0.4082482904638631
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        -1.0471975511965976,
+        1.4835298641951802
+      ],
+      "range_deg": [
+        -59.99999999999999,
+        85.0
+      ],
+      "stiffness": 1.0,
+      "damping": 1.0,
+      "armature": 0.0068,
+      "frictionloss": 0.0
+    },
+    {
+      "id": 16,
+      "name": "left_shoulder2",
+      "body": "left_upper_arm",
+      "type": "hinge",
+      "qpos_adr": 22,
+      "dof_adr": 21,
+      "axis_local": [
+        0.0,
+        0.7071067811865475,
+        0.7071067811865475
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        -1.0471975511965976,
+        1.4835298641951802
+      ],
+      "range_deg": [
+        -59.99999999999999,
+        85.0
+      ],
+      "stiffness": 1.0,
+      "damping": 1.0,
+      "armature": 0.0051,
+      "frictionloss": 0.0
+    },
+    {
+      "id": 17,
+      "name": "left_elbow",
+      "body": "left_lower_arm",
+      "type": "hinge",
+      "qpos_adr": 23,
+      "dof_adr": 22,
+      "axis_local": [
+        0.0,
+        -0.7071067811865475,
+        -0.7071067811865475
+      ],
+      "pos_local_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        -1.5707963267948966,
+        0.8726646259971648
+      ],
+      "range_deg": [
+        -90.0,
+        50.0
+      ],
+      "stiffness": 0.0,
+      "damping": 1.0,
+      "armature": 0.0028,
+      "frictionloss": 0.0
+    }
+  ],
+  "actuators": [
+    {
+      "id": 0,
+      "name": "abdomen_y",
+      "joint": "abdomen_y",
+      "gear": 100.0,
+      "ctrl_limited": true,
+      "ctrl_range": [
+        -0.4,
+        0.4
+      ]
+    },
+    {
+      "id": 1,
+      "name": "abdomen_z",
+      "joint": "abdomen_z",
+      "gear": 100.0,
+      "ctrl_limited": true,
+      "ctrl_range": [
+        -0.4,
+        0.4
+      ]
+    },
+    {
+      "id": 2,
+      "name": "abdomen_x",
+      "joint": "abdomen_x",
+      "gear": 100.0,
+      "ctrl_limited": true,
+      "ctrl_range": [
+        -0.4,
+        0.4
+      ]
+    },
+    {
+      "id": 3,
+      "name": "right_hip_x",
+      "joint": "right_hip_x",
+      "gear": 100.0,
+      "ctrl_limited": true,
+      "ctrl_range": [
+        -0.4,
+        0.4
+      ]
+    },
+    {
+      "id": 4,
+      "name": "right_hip_z",
+      "joint": "right_hip_z",
+      "gear": 100.0,
+      "ctrl_limited": true,
+      "ctrl_range": [
+        -0.4,
+        0.4
+      ]
+    },
+    {
+      "id": 5,
+      "name": "right_hip_y",
+      "joint": "right_hip_y",
+      "gear": 300.0,
+      "ctrl_limited": true,
+      "ctrl_range": [
+        -0.4,
+        0.4
+      ]
+    },
+    {
+      "id": 6,
+      "name": "right_knee",
+      "joint": "right_knee",
+      "gear": 200.0,
+      "ctrl_limited": true,
+      "ctrl_range": [
+        -0.4,
+        0.4
+      ]
+    },
+    {
+      "id": 7,
+      "name": "left_hip_x",
+      "joint": "left_hip_x",
+      "gear": 100.0,
+      "ctrl_limited": true,
+      "ctrl_range": [
+        -0.4,
+        0.4
+      ]
+    },
+    {
+      "id": 8,
+      "name": "left_hip_z",
+      "joint": "left_hip_z",
+      "gear": 100.0,
+      "ctrl_limited": true,
+      "ctrl_range": [
+        -0.4,
+        0.4
+      ]
+    },
+    {
+      "id": 9,
+      "name": "left_hip_y",
+      "joint": "left_hip_y",
+      "gear": 300.0,
+      "ctrl_limited": true,
+      "ctrl_range": [
+        -0.4,
+        0.4
+      ]
+    },
+    {
+      "id": 10,
+      "name": "left_knee",
+      "joint": "left_knee",
+      "gear": 200.0,
+      "ctrl_limited": true,
+      "ctrl_range": [
+        -0.4,
+        0.4
+      ]
+    },
+    {
+      "id": 11,
+      "name": "right_shoulder1",
+      "joint": "right_shoulder1",
+      "gear": 25.0,
+      "ctrl_limited": true,
+      "ctrl_range": [
+        -0.4,
+        0.4
+      ]
+    },
+    {
+      "id": 12,
+      "name": "right_shoulder2",
+      "joint": "right_shoulder2",
+      "gear": 25.0,
+      "ctrl_limited": true,
+      "ctrl_range": [
+        -0.4,
+        0.4
+      ]
+    },
+    {
+      "id": 13,
+      "name": "right_elbow",
+      "joint": "right_elbow",
+      "gear": 25.0,
+      "ctrl_limited": true,
+      "ctrl_range": [
+        -0.4,
+        0.4
+      ]
+    },
+    {
+      "id": 14,
+      "name": "left_shoulder1",
+      "joint": "left_shoulder1",
+      "gear": 25.0,
+      "ctrl_limited": true,
+      "ctrl_range": [
+        -0.4,
+        0.4
+      ]
+    },
+    {
+      "id": 15,
+      "name": "left_shoulder2",
+      "joint": "left_shoulder2",
+      "gear": 25.0,
+      "ctrl_limited": true,
+      "ctrl_range": [
+        -0.4,
+        0.4
+      ]
+    },
+    {
+      "id": 16,
+      "name": "left_elbow",
+      "joint": "left_elbow",
+      "gear": 25.0,
+      "ctrl_limited": true,
+      "ctrl_range": [
+        -0.4,
+        0.4
+      ]
+    }
+  ],
+  "anatomical_axis_report": {
+    "shoulder_abduction": {
+      "summary": "Humanoid-v5 の肩関節は片側2軸の斜交ヒンジ（shoulder1, shoulder2）であり、純粋な解剖学的前後軸（x軸）単体ヒンジを持たない。基準姿勢 q=0 で上腕カプセルは胸郭座標 (±0.16, ∓0.16, -0.16) m の斜め45°（前額面投影で外転45°）を向く。q=0 近傍で前額面（y-z面）の外転方向の運動を担う主軸は shoulder1（右 axis=[2,1,1]/√6 で -q が外転、左 axis=[2,-1,1]/√6 で +q が外転）であり、shoulder1=0 のとき shoulder2（axis=[0,∓1,1]/√2）は前額面外転角を45°のまま不変に保ち矢状面振りのみを変える。有限回転角では内因性オイラー結合が生じるため、関節角指標（右 -q_right_shoulder1, 左 +q_left_shoulder1）と、胸郭局所座標での上腕ベクトル v = R_torso^T (x_elbow - x_shoulder) による幾何学的前額面外転角 atan2(∓v_y, -v_z) を併用可能とした。",
+      "right_joint_primary": "right_shoulder1 (sign: -1 for abduction, range [-85, +60] deg)",
+      "left_joint_primary": "left_shoulder1 (sign: +1 for abduction, range [-60, +85] deg)",
+      "rest_frontal_abduction_deg": 45.0
+    },
+    "hip_external_rotation": {
+      "summary": "股関節は thigh 上の3連続ヒンジ（hip_x -> hip_z -> hip_y の順）で構成され、第2ヒンジ hip_z が長軸回旋を表現する。right_hip_z は axis=[0,0,1]、left_hip_z は鏡像の axis=[0,0,-1] で定義されているため、左右とも負の関節角（-q < 0 -> 外旋角 -q > 0、可動域は外旋側 60°・内旋側 35°、すなわち q ∈ [-60°, +35°]）が外旋に対応する。足部（right_foot, left_foot）は脛（shin）に対して関節を持たない剛結球（0自由度）であるため足関節自体の内外旋は拘束されているが、歩行中の水平面足先角は骨盤回旋・股関節外転・屈曲・膝屈曲との三次元姿勢合成で股関節内因性外旋角（-q_hip_z）と乖離し得る。",
+      "right_joint": "right_hip_z (axis=[0,0,1], external_rotation_rad = -q, max_ext_deg = 60.0)",
+      "left_joint": "left_hip_z (axis=[0,0,-1], external_rotation_rad = -q, max_ext_deg = 60.0)"
+    },
+    "foot_forward_axis": {
+      "summary": "right_foot / left_foot の局所前方軸を e_fwd_local = [1, 0, 0]（補助サイト *_foot_center -> *_foot_anterior と一致）と定義。進行方向単位水平ベクトル u_prog と左直交水平ベクトル u_left = [-u_prog_y, u_prog_x] に対し、世界座標の足前方軸 f = R_foot @ e_fwd_local の水平投影から、左足は +atan2(f·u_left, f·u_prog)、右足は -atan2(f·u_left, f·u_prog) で外向き正の足先角を算出する。",
+      "local_axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "upright_toe_out_deg": {
+        "left": 0.0,
+        "right": 0.0
+      }
+    },
+    "default_contact_penalty_check": {
+      "humanoid_v5_default_contact_cost_weight": 5e-07,
+      "note": "Gymnasium Humanoid-v5 の既定値では contact_cost_weight=5e-7 が有効であるため、P1/P2 の環境生成時は contact_cost_weight=0.0 を明示指定して既定の接触罰を除去する必要がある。"
+    }
+  }
+}

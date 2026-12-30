@@ -1,0 +1,9 @@
+# Locked Python 3.12 CPU dependencies for gait-v01 P0 verification
+gymnasium==1.4.0
+mujoco==4.2.0
+mujoco-core==4.2.0
+numpy==2.6.0
+scipy==1.18.1
+pandas==3.1.2
+matplotlib==3.11.2
+pyyaml==6.0.5
