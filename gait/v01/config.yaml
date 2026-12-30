@@ -1,8 +1,24 @@
 series_id: gait-v01
 spec_version: "0.1"
+spec_revision: "P0.1"
 seed: 20261230
 
+body_series:
+  active_base_id: B0
+  catalog:
+    B0: "現行 Gymnasium Humanoid-v5（足部は脛に0自由度で剛結された半径0.075 m球。足首自由度欠如は解釈上の制約として記録）"
+    B1: "将来追加予定：足首 Pitch/Roll ＋ 有限面積足底"
+    B2: "将来追加予定：前足部屈曲 ＋ 踵 ＋ 靴構造（P4 ハイヒール・履き替え対応）"
+
+control_and_logging:
+  physics_timestep_s: 0.001
+  frame_skip: 15
+  control_period_s: 0.015
+  contact_cost_weight: 0.0
+  record_contact_per_physics_step: true
+
 base_model:
+  base_id: B0
   gym_env_id: Humanoid-v5
   xml_filename: humanoid.xml
   expected_sha256: "85816f372c826d2094b4a598918233bd9c5843b2439119eece2733bdc2e0d073"
@@ -16,10 +32,26 @@ base_model:
   foot_forward_local_axis: [1.0, 0.0, 0.0]
 
 loads:
-  sphere_radius_m: 0.078
+  architecture: option_c_separated_inertial_visual_collision
+  reference_sphere_radius_m: 0.078
+  reference_principal_inertia_kgm2: [0.0012168, 0.0012168, 0.0012168]
   chest:
     parent_body: torso
     mass_per_side_kg: 0.50
+    inertial_pos_local_m: [0.0, 0.0, 0.0]
+    diaginertia_kgm2: [0.0012168, 0.0012168, 0.0012168]
+    visual_geom:
+      type: sphere
+      size_m: [0.078]
+      pos_local_m: [0.0, 0.0, 0.0]
+      quat_wxyz: [1.0, 0.0, 0.0, 0.0]
+      group: 1
+    collision_geom:
+      type: sphere
+      size_m: [0.078]
+      pos_local_m: [0.0, 0.0, 0.0]
+      quat_wxyz: [1.0, 0.0, 0.0, 0.0]
+      group: 2
     freq_hz:
       x: 2.80
       y: 2.75
@@ -30,74 +62,96 @@ loads:
     sides:
       left:
         body_name: left_chest
-        geom_name: left_chest_geom
+        vis_geom_name: left_chest_vis
+        col_geom_name: left_chest_geom
         pos_local_m: [0.13, 0.105, 0.0]
-        rgba: [0.18, 0.55, 0.52, 0.72]
+        vis_rgba: [0.18, 0.55, 0.52, 0.30]
+        col_rgba: [0.18, 0.55, 0.52, 0.72]
       right:
         body_name: right_chest
-        geom_name: right_chest_geom
+        vis_geom_name: right_chest_vis
+        col_geom_name: right_chest_geom
         pos_local_m: [0.13, -0.105, 0.0]
-        rgba: [0.18, 0.55, 0.52, 0.72]
+        vis_rgba: [0.18, 0.55, 0.52, 0.30]
+        col_rgba: [0.18, 0.55, 0.52, 0.72]
   glute:
     parent_body: pelvis
     mass_per_side_kg: 0.50
+    inertial_pos_local_m: [0.0, 0.0, 0.0]
+    diaginertia_kgm2: [0.0012168, 0.0012168, 0.0012168]
+    visual_geom:
+      type: sphere
+      size_m: [0.078]
+      pos_local_m: [0.0, 0.0, 0.0]
+      quat_wxyz: [1.0, 0.0, 0.0, 0.0]
+      group: 1
+    collision_geom:
+      type: ellipsoid
+      size_m: [0.039, 0.078, 0.095]
+      pos_local_m: [0.0, 0.0, 0.0]
+      quat_wxyz: [1.0, 0.0, 0.0, 0.0]
+      group: 2
     freq_hz:
       x: 2.80
       y: 2.75
       z: 3.60
     damping_ratio: 0.15
     calibrated_to_human: false
-    provenance: "配線検査限定。胸部と同値にした人工対照（人体未同定）"
+    provenance: "配線検査限定。胸部と同値にした人工対照（人体未同定）。衝突形状は案C同心扁平楕円体"
     sides:
       left:
         body_name: left_glute
-        geom_name: left_glute_geom
+        vis_geom_name: left_glute_vis
+        col_geom_name: left_glute_geom
         pos_local_m: [-0.10, 0.095, 0.0]
-        rgba: [0.22, 0.35, 0.67, 0.72]
+        vis_rgba: [0.22, 0.35, 0.67, 0.22]
+        col_rgba: [0.22, 0.35, 0.67, 0.72]
       right:
         body_name: right_glute
-        geom_name: right_glute_geom
+        vis_geom_name: right_glute_vis
+        col_geom_name: right_glute_geom
         pos_local_m: [-0.10, -0.095, 0.0]
-        rgba: [0.22, 0.35, 0.67, 0.72]
+        vis_rgba: [0.22, 0.35, 0.67, 0.22]
+        col_rgba: [0.22, 0.35, 0.67, 0.72]
 
 conditions:
   M0:
-    description: "素体（追加なし）"
+    description: "素体 B0（追加なし）"
     chest_mode: none
     glute_mode: none
     stiffness_scale: 1.0
     expected_added_dof: 0
     expected_added_mass_kg: 0.00
   M1:
-    description: "胸部固定・臀部固定"
+    description: "胸部固定・臀部固定（案C 3層分離）"
     chest_mode: fixed
     glute_mode: fixed
     stiffness_scale: 1.0
     expected_added_dof: 0
     expected_added_mass_kg: 2.00
   M2:
-    description: "胸部可動・臀部固定"
+    description: "胸部可動・臀部固定（案C 3層分離）"
     chest_mode: movable
     glute_mode: fixed
     stiffness_scale: 1.0
     expected_added_dof: 6
     expected_added_mass_kg: 2.00
   M3:
-    description: "胸部固定・臀部可動"
+    description: "胸部固定・臀部可動（案C 3層分離）"
     chest_mode: fixed
     glute_mode: movable
     stiffness_scale: 1.0
     expected_added_dof: 6
     expected_added_mass_kg: 2.00
   M4:
-    description: "胸部可動・臀部可動"
+    description: "胸部可動・臀部可動（案C 3層分離）"
     chest_mode: movable
     glute_mode: movable
     stiffness_scale: 1.0
     expected_added_dof: 12
     expected_added_mass_kg: 2.00
   M5:
-    description: "支持強化（M4のばね定数2倍・減衰比一定）"
+    description: "支持強化（M4のばね定数2倍・減衰比一定・案C 3層分離）"
     chest_mode: movable
     glute_mode: movable
     stiffness_scale: 2.0
@@ -144,3 +198,4 @@ p0_verification:
     damping_ratio_abs_error: 0.01
     timestep_freq_rel_diff: 0.005
     momentum_drift_1s_kgms: 1.0e-5
+    min_upright_contact_clearance_m: 0.002

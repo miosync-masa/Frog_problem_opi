@@ -1,8 +1,7 @@
-"""Model generation and base Humanoid-v5 inspection for gait-v01 (M0-M5)."""
+"""Model generation and base B0 (Humanoid-v5) inspection for gait-v01 (P0.1 Option C)."""
 
 from __future__ import annotations
 
-import copy
 import hashlib
 import importlib.metadata as importlib_metadata
 import json
@@ -76,12 +75,7 @@ def compute_axis_parameters(
     stiffness_scale: float,
     g_local_axis_mps2: float,
 ) -> dict[str, float]:
-    """Compute (f_eff, omega, k, c, q_ref) per SPEC §1-§2.
-
-    For M5 (stiffness_scale = 2.0): k is scaled by 2x while mass and damping
-    ratio zeta are held constant, so omega_eff = sqrt(2) * omega_base,
-    c = 2 * zeta * m * omega_eff, and q_ref = -m * g_local_axis / k.
-    """
+    """Compute (f_eff, omega, k, c, q_ref) per SPEC §1-§2."""
     omega_base = 2.0 * math.pi * base_freq_hz
     k_base = mass_kg * (omega_base**2)
     k = stiffness_scale * k_base
@@ -105,17 +99,7 @@ def _configure_selective_contact_pairs(
     chest_arm_contact: bool,
     glute_thigh_contact: bool,
 ) -> None:
-    """Register explicit <contact><pair> entries when chest-arm or glute-thigh contact is enabled.
-
-    Why explicit <pair> instead of contype/conaffinity bitmasks alone:
-    - Added spheres keep contype="0" conaffinity="0", making non-target contact leakage
-      (torso1, butt, floor, chest-chest, glute-glute, cross-region) strictly impossible.
-    - In fixed conditions (M1/M2-glute/M3-chest, 0-joint child bodies), MuJoCo merges the
-      fixed sphere into the parent's weld body (torso or pelvis) and default filterparent
-      would silently drop contype collisions against direct child limbs (upper_arm, thigh).
-      Explicit <contact><pair> bypasses filterparent so fixed (M1) and movable (M2-M5)
-      conditions exhibit identical contact geometry (SPEC §1: 同じ形状の固定条件も再測定、接触漏れ検査).
-    """
+    """Register explicit <contact><pair> entries targeting the Option C collision geoms."""
     if not (chest_arm_contact or glute_thigh_contact):
         return
 
@@ -126,7 +110,7 @@ def _configure_selective_contact_pairs(
     c_cfg = cfg["contacts"]
     if chest_arm_contact and cond["chest_mode"] != "none":
         chest_geoms = [
-            cfg["loads"]["chest"]["sides"][s]["geom_name"] for s in ("left", "right")
+            cfg["loads"]["chest"]["sides"][s]["col_geom_name"] for s in ("left", "right")
         ]
         for cg in chest_geoms:
             for ag in c_cfg["arm_geoms"]:
@@ -138,7 +122,7 @@ def _configure_selective_contact_pairs(
 
     if glute_thigh_contact and cond["glute_mode"] != "none":
         glute_geoms = [
-            cfg["loads"]["glute"]["sides"][s]["geom_name"] for s in ("left", "right")
+            cfg["loads"]["glute"]["sides"][s]["col_geom_name"] for s in ("left", "right")
         ]
         for gg in glute_geoms:
             for tg in c_cfg["thigh_geoms"]:
@@ -188,13 +172,15 @@ def build_condition_xml(
     glute_thigh_contact: bool | None = None,
     fix_parent_for_unit_test: bool = False,
     zero_gravity_floating_test: bool = False,
+    glute_collision_override: dict[str, Any] | None = None,
 ) -> str:
-    """Generate MuJoCo XML string for condition M0..M5.
+    """Generate MuJoCo XML string for condition M0..M5 under P0.1 Option C (3-layer separation).
 
-    IMPORTANT:
-    - Full-body gait models ALWAYS have fix_parent_for_unit_test=False (floating base preserved).
-    - fix_parent_for_unit_test=True is strictly for P0 parent-fixed preload & free-decay checks.
-    - zero_gravity_floating_test=True is strictly for P0 floating-base zero-G reaction checks.
+    Layer 1 (<inertial>): Authoritative mass (0.50 kg), CoM (pos_local_m), and principal
+            inertia tensor (0.0012168 kg*m^2) — 100% invariant across all shape choices.
+    Layer 2 (*_vis, group=1): Reference visualization sphere (r = 0.078 m, non-colliding).
+    Layer 3 (*_geom, group=2): Collision shape (sphere r = 0.078 m for chest; concentric
+            oblate ellipsoid 0.039 x 0.078 x 0.095 m for glute unless overridden).
     """
     if cfg is None:
         cfg = load_config()
@@ -207,12 +193,20 @@ def build_condition_xml(
 
     root = ET.fromstring(base_xml_str)
     series_id = cfg["series_id"]
+    base_id = cfg["body_series"]["active_base_id"]
     suffix = ""
     if fix_parent_for_unit_test:
         suffix += "-parentfixed"
     if zero_gravity_floating_test:
         suffix += "-zerog"
-    root.set("model", f"{series_id}-{condition_id}{suffix}")
+    root.set("model", f"{series_id}-{base_id}-{condition_id}{suffix}")
+
+    # inertiafromgeom="auto" computes geom-derived inertia for all B0 base bodies (identical
+    # to inertiafromgeom="true" to 0.00e+00), while honoring explicit <inertial> on load bodies.
+    compiler_el = root.find("compiler")
+    if compiler_el is None:
+        compiler_el = ET.SubElement(root, "compiler")
+    compiler_el.set("inertiafromgeom", "auto")
 
     option_el = root.find("option")
     if option_el is None:
@@ -224,7 +218,6 @@ def build_condition_xml(
         option_el.set("gravity", "0 0 0")
 
     if fix_parent_for_unit_test:
-        # Weld base skeleton rigidly at its exact upright qpos0 pose by stripping base joints/tendons/actuators.
         for parent in root.findall(".//worldbody//*"):
             for child in list(parent):
                 if child.tag == "joint":
@@ -252,15 +245,9 @@ def build_condition_xml(
 
     _add_foot_heading_sites(root, cfg)
 
-    radius = float(cfg["loads"]["sphere_radius_m"])
     stiff_scale = float(cond["stiffness_scale"])
 
-    part_specs = [
-        ("chest", cond["chest_mode"]),
-        ("glute", cond["glute_mode"]),
-    ]
-
-    for part_key, mode in part_specs:
+    for part_key, mode in (("chest", cond["chest_mode"]), ("glute", cond["glute_mode"])):
         if mode == "none":
             continue
         if mode not in ("fixed", "movable"):
@@ -275,11 +262,21 @@ def build_condition_xml(
         mass_kg = float(p_cfg["mass_per_side_kg"])
         zeta = float(p_cfg["damping_ratio"])
         g_local = g_local_map[parent_name]
+        ipos_str = " ".join(f"{float(v):.10g}" for v in p_cfg["inertial_pos_local_m"])
+        idiag_str = " ".join(f"{float(v):.16g}" for v in p_cfg["diaginertia_kgm2"])
+
+        vis_cfg = p_cfg["visual_geom"]
+        col_cfg = (
+            glute_collision_override
+            if (part_key == "glute" and glute_collision_override is not None)
+            else p_cfg["collision_geom"]
+        )
 
         for side_key in ("left", "right"):
             s_cfg = p_cfg["sides"][side_key]
             pos_str = " ".join(f"{float(v):.10g}" for v in s_cfg["pos_local_m"])
-            rgba_str = " ".join(f"{float(v):.4g}" for v in s_cfg["rgba"])
+            vis_rgba_str = " ".join(f"{float(v):.4g}" for v in s_cfg["vis_rgba"])
+            col_rgba_str = " ".join(f"{float(v):.4g}" for v in s_cfg["col_rgba"])
 
             body_el = ET.SubElement(
                 parent_el,
@@ -287,6 +284,17 @@ def build_condition_xml(
                 {
                     "name": s_cfg["body_name"],
                     "pos": pos_str,
+                },
+            )
+
+            # Layer 1: Authoritative Inertial Definition (Option C)
+            ET.SubElement(
+                body_el,
+                "inertial",
+                {
+                    "pos": ipos_str,
+                    "mass": f"{mass_kg:.16g}",
+                    "diaginertia": idiag_str,
                 },
             )
 
@@ -305,8 +313,6 @@ def build_condition_xml(
                         g_local_axis_mps2=g_axis,
                     )
                     axis_str = " ".join(str(int(v)) for v in axis_vec)
-                    # Explicitly override ALL top-level <default><joint .../> attributes
-                    # so armature="1", damping="1", limited="true" are NEVER inherited.
                     ET.SubElement(
                         body_el,
                         "joint",
@@ -325,21 +331,39 @@ def build_condition_xml(
                         },
                     )
 
-            # Identical sphere geometry and mass for both fixed and movable conditions.
+            # Layer 2: Reference Visualization Geom (group 1, strictly non-colliding)
             ET.SubElement(
                 body_el,
                 "geom",
                 {
-                    "name": s_cfg["geom_name"],
-                    "type": "sphere",
-                    "size": f"{radius:.10g}",
-                    "pos": "0 0 0",
-                    "mass": f"{mass_kg:.16g}",
+                    "name": s_cfg["vis_geom_name"],
+                    "type": vis_cfg["type"],
+                    "size": " ".join(f"{float(v):.10g}" for v in vis_cfg["size_m"]),
+                    "pos": " ".join(f"{float(v):.10g}" for v in vis_cfg["pos_local_m"]),
+                    "quat": " ".join(f"{float(v):.10g}" for v in vis_cfg["quat_wxyz"]),
+                    "group": str(int(vis_cfg["group"])),
+                    "contype": "0",
+                    "conaffinity": "0",
+                    "rgba": vis_rgba_str,
+                },
+            )
+
+            # Layer 3: Collision Geom (group 2, activated solely via explicit <contact><pair>)
+            ET.SubElement(
+                body_el,
+                "geom",
+                {
+                    "name": s_cfg["col_geom_name"],
+                    "type": col_cfg["type"],
+                    "size": " ".join(f"{float(v):.10g}" for v in col_cfg["size_m"]),
+                    "pos": " ".join(f"{float(v):.10g}" for v in col_cfg["pos_local_m"]),
+                    "quat": " ".join(f"{float(v):.10g}" for v in col_cfg["quat_wxyz"]),
+                    "group": str(int(col_cfg.get("group", 2))),
                     "contype": "0",
                     "conaffinity": "0",
                     "condim": "3",
                     "margin": "0.001",
-                    "rgba": rgba_str,
+                    "rgba": col_rgba_str,
                 },
             )
 
@@ -351,7 +375,7 @@ def build_condition_xml(
 
 
 def extract_base_humanoid_metadata(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Collect reproducible metadata, SHA-256, joints, actuators, and axis analysis for Humanoid-v5."""
+    """Collect reproducible metadata, SHA-256, B0 body series definition, joints, actuators, and axis analysis."""
     if cfg is None:
         cfg = load_config()
     base_xml_str, sha256 = read_and_verify_base_xml(cfg)
@@ -438,14 +462,19 @@ def extract_base_humanoid_metadata(cfg: dict[str, Any] | None = None) -> dict[st
         )
 
     anatomical_axis_report = {
+        "body_series_definition": cfg["body_series"],
+        "approved_control_and_logging": cfg["control_and_logging"],
+        "ankle_interpretation_constraint": (
+            "B0 素体（現行 Humanoid-v5）では足部（right_foot, left_foot）が脛（shin）に 0 自由度で剛結された球（半径 0.075 m）であり、"
+            "足首の底背屈（Pitch）・内外反（Roll）・内外旋（Yaw）自由度および有限面積足底を持たない。"
+            "そのため足圧中心（CoP）移動や足関節トルクによる姿勢制御は表現されず、歩行時のバランス調整が股関節・体幹・歩隔へ寄る可能性があることを解釈上の制約として明記する。"
+            "足首 Pitch/Roll＋有限面積足底は B1、前足部屈曲＋踵＋靴構造（P4）は B2 で段階導入する。"
+        ),
         "shoulder_abduction": {
             "summary": (
-                "Humanoid-v5 の肩関節は片側2軸の斜交ヒンジ（shoulder1, shoulder2）であり、純粋な解剖学的前後軸（x軸）単体ヒンジを持たない。"
-                "基準姿勢 q=0 で上腕カプセルは胸郭座標 (±0.16, ∓0.16, -0.16) m の斜め45°（前額面投影で外転45°）を向く。"
-                "q=0 近傍で前額面（y-z面）の外転方向の運動を担う主軸は shoulder1（右 axis=[2,1,1]/√6 で -q が外転、左 axis=[2,-1,1]/√6 で +q が外転）であり、"
-                "shoulder1=0 のとき shoulder2（axis=[0,∓1,1]/√2）は前額面外転角を45°のまま不変に保ち矢状面振りのみを変える。"
-                "有限回転角では内因性オイラー結合が生じるため、関節角指標（右 -q_right_shoulder1, 左 +q_left_shoulder1）と、"
-                "胸郭局所座標での上腕ベクトル v = R_torso^T (x_elbow - x_shoulder) による幾何学的前額面外転角 atan2(∓v_y, -v_z) を併用可能とした。"
+                "Humanoid-v5 の肩関節は片側2軸の斜交ヒンジ（shoulder1, shoulder2）であり、基準姿勢 q=0 で上腕は前額面投影 45.00° 外転・矢状面投影 45.00° 屈曲にある。"
+                "q=0 近傍で前額面外転を担う主軸は shoulder1（右 -q_right_shoulder1, 左 +q_left_shoulder1）であり、"
+                "有限回転では胸郭局所座標での上腕ベクトル v = R_torso^T (x_elbow - x_shoulder) による幾何学的前額面外転角 atan2(∓v_y, -v_z) を併用する。"
             ),
             "right_joint_primary": "right_shoulder1 (sign: -1 for abduction, range [-85, +60] deg)",
             "left_joint_primary": "left_shoulder1 (sign: +1 for abduction, range [-60, +85] deg)",
@@ -453,38 +482,32 @@ def extract_base_humanoid_metadata(cfg: dict[str, Any] | None = None) -> dict[st
         },
         "hip_external_rotation": {
             "summary": (
-                "股関節は thigh 上の3連続ヒンジ（hip_x -> hip_z -> hip_y の順）で構成され、第2ヒンジ hip_z が長軸回旋を表現する。"
-                "right_hip_z は axis=[0,0,1]、left_hip_z は鏡像の axis=[0,0,-1] で定義されているため、"
-                "左右とも負の関節角（-q < 0 -> 外旋角 -q > 0、可動域は外旋側 60°・内旋側 35°、すなわち q ∈ [-60°, +35°]）が外旋に対応する。"
-                "足部（right_foot, left_foot）は脛（shin）に対して関節を持たない剛結球（0自由度）であるため足関節自体の内外旋は拘束されているが、"
-                "歩行中の水平面足先角は骨盤回旋・股関節外転・屈曲・膝屈曲との三次元姿勢合成で股関節内因性外旋角（-q_hip_z）と乖離し得る。"
+                "thigh 上の3連続ヒンジ（hip_x -> hip_z -> hip_y）の第2ヒンジ hip_z（右 axis=[0,0,1], 左 axis=[0,0,-1]）が長軸回旋を表現し、"
+                "左右とも -q > 0（q ∈ [-60°, +35°] の負側、最大 60°）が股関節外旋に対応する。"
             ),
             "right_joint": "right_hip_z (axis=[0,0,1], external_rotation_rad = -q, max_ext_deg = 60.0)",
             "left_joint": "left_hip_z (axis=[0,0,-1], external_rotation_rad = -q, max_ext_deg = 60.0)",
         },
         "foot_forward_axis": {
-            "summary": (
-                "right_foot / left_foot の局所前方軸を e_fwd_local = [1, 0, 0]（補助サイト *_foot_center -> *_foot_anterior と一致）と定義。"
-                "進行方向単位水平ベクトル u_prog と左直交水平ベクトル u_left = [-u_prog_y, u_prog_x] に対し、"
-                "世界座標の足前方軸 f = R_foot @ e_fwd_local の水平投影から、左足は +atan2(f·u_left, f·u_prog)、右足は -atan2(f·u_left, f·u_prog) で外向き正の足先角を算出する。"
-            ),
             "local_axis": [1.0, 0.0, 0.0],
             "upright_toe_out_deg": {"left": 0.0, "right": 0.0},
-        },
-        "default_contact_penalty_check": {
-            "humanoid_v5_default_contact_cost_weight": 5.0e-7,
-            "note": "Gymnasium Humanoid-v5 の既定値では contact_cost_weight=5e-7 が有効であるため、P1/P2 の環境生成時は contact_cost_weight=0.0 を明示指定して既定の接触罰を除去する必要がある。",
         },
     }
 
     return {
         "series_id": cfg["series_id"],
+        "spec_revision": cfg.get("spec_revision", "P0.1"),
+        "active_base_id": cfg["body_series"]["active_base_id"],
         "python_version": sys.version.split()[0],
         "platform": platform.platform(),
         "packages": pkg_versions,
         "base_xml_filename": cfg["base_model"]["xml_filename"],
         "base_xml_sha256": sha256,
         "base_original_timestep_s": float(model.opt.timestep),
+        "approved_physics_timestep_s": float(cfg["control_and_logging"]["physics_timestep_s"]),
+        "approved_frame_skip": int(cfg["control_and_logging"]["frame_skip"]),
+        "approved_control_period_s": float(cfg["control_and_logging"]["control_period_s"]),
+        "approved_contact_cost_weight": float(cfg["control_and_logging"]["contact_cost_weight"]),
         "base_integrator": int(model.opt.integrator),
         "base_gravity_mps2": [float(x) for x in model.opt.gravity],
         "base_total_mass_kg": float(mujoco.mj_getTotalmass(model)),
@@ -512,7 +535,6 @@ def write_all_models_and_metadata(cfg_path: Path = DEFAULT_CONFIG_PATH) -> dict[
         xml_str = build_condition_xml(cond_id, cfg)
         out_path = models_dir / f"{cond_id}.xml"
         out_path.write_text(xml_str, encoding="utf-8")
-        # Compile immediately to confirm validity
         _ = mujoco.MjModel.from_xml_path(str(out_path))
         written[cond_id] = out_path
 
@@ -527,4 +549,4 @@ if __name__ == "__main__":
     outputs = write_all_models_and_metadata()
     for key, path in outputs.items():
         rel = path.relative_to(V01_DIR)
-        print(f"[gait-v01] generated {key}: {rel}")
+        print(f"[gait-v01 P0.1] generated {key}: {rel}")

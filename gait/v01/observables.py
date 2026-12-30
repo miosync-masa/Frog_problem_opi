@@ -1,15 +1,13 @@
-"""Condition-invariant observation/actuator interface and biomechanical observables for gait-v01."""
+"""Condition-invariant observation/actuator interface, per-physics-step contact impulse recorder, and biomechanical observables."""
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import mujoco
 import numpy as np
-
-from generate_models import build_condition_xml, load_config
 
 BASE_BODY_NAMES: tuple[str, ...] = (
     "torso",
@@ -67,12 +65,25 @@ BASE_ACTUATOR_NAMES: tuple[str, ...] = (
     "left_elbow",
 )
 
+ARM_GEOM_NAMES: frozenset[str] = frozenset(
+    {"right_uarm1", "right_larm", "right_hand", "left_uarm1", "left_larm", "left_hand"}
+)
+THIGH_GEOM_NAMES: frozenset[str] = frozenset({"right_thigh1", "left_thigh1"})
+
 
 @dataclass(frozen=True)
 class ConditionInvariantInterface:
-    """Maps any M0..M5 model onto identical base-humanoid observation & actuator indices."""
+    """Maps any M0..M5 model onto identical B0 base-humanoid observation & actuator indices.
+
+    Note on leakage prevention (P1/P2):
+    - Core proprioceptive mode (`include_cinert_cvel_act_ext=False`, plus optional `prev_action`)
+      reads ONLY base joint `qpos`/`qvel` (45 dims, or 62 dims with `prev_action`). This strictly
+      prevents any indirect leakage of load displacements through MuJoCo's `data.cinert` / `data.cvel`
+      (which are referenced to `data.subtree_com[1]`, the whole-system CoM).
+    """
 
     obs_names: tuple[str, ...]
+    proprio_with_prev_act_names: tuple[str, ...]
     actuator_names: tuple[str, ...]
     qpos_indices: np.ndarray
     qvel_indices: np.ndarray
@@ -123,6 +134,8 @@ class ConditionInvariantInterface:
             hinge_dofs.append(dadr)
             obs_names.append(f"qvel:{jname}")
 
+        proprio_prev_names = tuple(obs_names + [f"prev_act:{a}" for a in BASE_ACTUATOR_NAMES])
+
         body_ids: list[int] = []
         for bname in BASE_BODY_NAMES:
             bid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, bname)
@@ -154,6 +167,7 @@ class ConditionInvariantInterface:
 
         return cls(
             obs_names=tuple(obs_names),
+            proprio_with_prev_act_names=proprio_prev_names,
             actuator_names=tuple(act_names),
             qpos_indices=np.array(qpos_idx, dtype=np.int64),
             qvel_indices=np.array(qvel_idx, dtype=np.int64),
@@ -166,12 +180,15 @@ class ConditionInvariantInterface:
         data: mujoco.MjData,
         *,
         include_cinert_cvel_act_ext: bool = False,
+        prev_action: np.ndarray | None = None,
     ) -> np.ndarray:
         """Return condition-invariant base-joint observation vector (hiding load states & condition ID)."""
         parts = [
             data.qpos[self.qpos_indices],
             data.qvel[self.qvel_indices],
         ]
+        if prev_action is not None:
+            parts.append(np.asarray(prev_action, dtype=np.float64).ravel())
         if include_cinert_cvel_act_ext:
             parts.extend(
                 [
@@ -182,6 +199,177 @@ class ConditionInvariantInterface:
                 ]
             )
         return np.concatenate(parts, axis=0)
+
+
+CONTACT_CHANNELS: tuple[str, ...] = (
+    "left_foot_floor",
+    "right_foot_floor",
+    "left_chest_arm",
+    "right_chest_arm",
+    "left_glute_thigh",
+    "right_glute_thigh",
+    "added_leakage",
+)
+
+
+@dataclass
+class PhysicsStepContactRecorder:
+    """Integrates contact forces and contact impulses at EVERY physics step (dt = 0.001 s).
+
+    Approved P0.1 specification:
+    - contact_cost_weight = 0.0 (never penalizes contact in reward).
+    - Contact force and contact impulse (N*s) are accumulated at physics-step resolution
+      inside frame_skip = 15 so high-frequency impacts are never aliased by 0.015 s control steps.
+    """
+
+    dt_s: float
+    body_weight_n: float
+    touchdown_bw_ratio: float = 0.05
+    liftoff_bw_ratio: float = 0.02
+    hold_duration_s: float = 0.030
+
+    physics_steps: int = 0
+    cumulative_impulse_mag_ns: dict[str, float] = field(default_factory=dict)
+    cumulative_vertical_impulse_ns: dict[str, float] = field(default_factory=dict)
+    peak_force_mag_n: dict[str, float] = field(default_factory=dict)
+    min_dist_m: dict[str, float] = field(default_factory=dict)
+    active_contact_steps: dict[str, int] = field(default_factory=dict)
+
+    # Foot contact state machine (SPEC §4: >5% BW for 30 ms -> touchdown; <2% BW for 30 ms -> liftoff)
+    foot_in_stance: dict[str, bool] = field(default_factory=lambda: {"left": False, "right": False})
+    _above_td_count: dict[str, int] = field(default_factory=lambda: {"left": 0, "right": 0})
+    _below_lo_count: dict[str, int] = field(default_factory=lambda: {"left": 0, "right": 0})
+    touchdown_events_s: list[tuple[str, float]] = field(default_factory=list)
+    liftoff_events_s: list[tuple[str, float]] = field(default_factory=list)
+    flight_steps_30ms_detected: bool = False
+    _both_air_count: int = 0
+
+    def __post_init__(self) -> None:
+        for ch in CONTACT_CHANNELS:
+            self.cumulative_impulse_mag_ns.setdefault(ch, 0.0)
+            self.cumulative_vertical_impulse_ns.setdefault(ch, 0.0)
+            self.peak_force_mag_n.setdefault(ch, 0.0)
+            self.min_dist_m.setdefault(ch, math.inf)
+            self.active_contact_steps.setdefault(ch, 0)
+
+    @classmethod
+    def for_model(cls, model: mujoco.MjModel) -> "PhysicsStepContactRecorder":
+        dt_s = float(model.opt.timestep)
+        bw_n = float(mujoco.mj_getTotalmass(model) * abs(model.opt.gravity[2]))
+        return cls(dt_s=dt_s, body_weight_n=bw_n)
+
+    def record_current_physics_step(self, model: mujoco.MjModel, data: mujoco.MjData) -> dict[str, float]:
+        """Inspect all active contacts at the current physics step and update exact 1 ms integrals."""
+        self.physics_steps += 1
+        step_force_mag: dict[str, float] = {ch: 0.0 for ch in CONTACT_CHANNELS}
+        step_force_z: dict[str, float] = {ch: 0.0 for ch in CONTACT_CHANNELS}
+        step_has_contact: dict[str, bool] = {ch: False for ch in CONTACT_CHANNELS}
+        wrench = np.zeros(6, dtype=np.float64)
+
+        added_col_names = {
+            "left_chest_geom",
+            "right_chest_geom",
+            "left_glute_geom",
+            "right_glute_geom",
+        }
+
+        for cid in range(data.ncon):
+            con = data.contact[cid]
+            g1 = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, int(con.geom1)) or ""
+            g2 = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, int(con.geom2)) or ""
+            pair = {g1, g2}
+
+            mujoco.mj_contactForce(model, data, cid, wrench)
+            c_frame = con.frame.reshape(3, 3)
+            # Force exerted by geom1 on geom2 in world frame
+            f_on_g2 = c_frame.T @ wrench[:3]
+            f_mag = float(np.linalg.norm(f_on_g2))
+            dist = float(con.dist)
+
+            channel: str | None = None
+            target_geom: str | None = None
+
+            if "floor" in pair and "left_foot" in pair:
+                channel, target_geom = "left_foot_floor", "left_foot"
+            elif "floor" in pair and "right_foot" in pair:
+                channel, target_geom = "right_foot_floor", "right_foot"
+            elif "left_chest_geom" in pair and bool(pair & ARM_GEOM_NAMES):
+                channel, target_geom = "left_chest_arm", "left_chest_geom"
+            elif "right_chest_geom" in pair and bool(pair & ARM_GEOM_NAMES):
+                channel, target_geom = "right_chest_arm", "right_chest_geom"
+            elif "left_glute_geom" in pair and bool(pair & THIGH_GEOM_NAMES):
+                channel, target_geom = "left_glute_thigh", "left_glute_geom"
+            elif "right_glute_geom" in pair and bool(pair & THIGH_GEOM_NAMES):
+                channel, target_geom = "right_glute_thigh", "right_glute_geom"
+            elif bool(pair & added_col_names):
+                channel, target_geom = "added_leakage", g2
+
+            if channel is None:
+                continue
+
+            sign = 1.0 if g2 == target_geom else -1.0
+            f_on_target = sign * f_on_g2
+
+            step_has_contact[channel] = True
+            step_force_mag[channel] += f_mag
+            step_force_z[channel] += max(0.0, float(f_on_target[2])) if "foot_floor" in channel else float(f_on_target[2])
+            if dist < self.min_dist_m[channel]:
+                self.min_dist_m[channel] = dist
+
+        for ch in CONTACT_CHANNELS:
+            if step_has_contact[ch]:
+                self.active_contact_steps[ch] += 1
+            self.cumulative_impulse_mag_ns[ch] += step_force_mag[ch] * self.dt_s
+            self.cumulative_vertical_impulse_ns[ch] += step_force_z[ch] * self.dt_s
+            if step_force_mag[ch] > self.peak_force_mag_n[ch]:
+                self.peak_force_mag_n[ch] = step_force_mag[ch]
+
+        # Update 30 ms touchdown / liftoff / flight state machine at physics-step resolution
+        hold_steps = max(1, int(round(self.hold_duration_s / self.dt_s)))
+        td_thresh = self.touchdown_bw_ratio * self.body_weight_n
+        lo_thresh = self.liftoff_bw_ratio * self.body_weight_n
+
+        for side, ch in (("left", "left_foot_floor"), ("right", "right_foot_floor")):
+            fz = step_force_z[ch]
+            if not self.foot_in_stance[side]:
+                self._above_td_count[side] = (self._above_td_count[side] + 1) if (fz > td_thresh) else 0
+                if self._above_td_count[side] >= hold_steps:
+                    self.foot_in_stance[side] = True
+                    self._below_lo_count[side] = 0
+                    t_onset = float(data.time - (hold_steps - 1) * self.dt_s)
+                    self.touchdown_events_s.append((side, t_onset))
+            else:
+                self._below_lo_count[side] = (self._below_lo_count[side] + 1) if (fz < lo_thresh) else 0
+                if self._below_lo_count[side] >= hold_steps:
+                    self.foot_in_stance[side] = False
+                    self._above_td_count[side] = 0
+                    t_onset = float(data.time - (hold_steps - 1) * self.dt_s)
+                    self.liftoff_events_s.append((side, t_onset))
+
+        both_air = (step_force_z["left_foot_floor"] < lo_thresh) and (step_force_z["right_foot_floor"] < lo_thresh)
+        self._both_air_count = (self._both_air_count + 1) if both_air else 0
+        if self._both_air_count >= hold_steps:
+            self.flight_steps_30ms_detected = True
+
+        return step_force_mag
+
+
+def step_control_with_physics_recording(
+    model: mujoco.MjModel,
+    data: mujoco.MjData,
+    ctrl: np.ndarray,
+    recorder: PhysicsStepContactRecorder,
+    frame_skip: int = 15,
+) -> dict[str, float]:
+    """Execute one control step (frame_skip=15 x dt=0.001 s = 0.015 s) recording every physics substep."""
+    data.ctrl[:] = ctrl
+    control_step_impulse_ns: dict[str, float] = {ch: 0.0 for ch in CONTACT_CHANNELS}
+    for _ in range(frame_skip):
+        mujoco.mj_step(model, data)
+        step_f = recorder.record_current_physics_step(model, data)
+        for ch, f_val in step_f.items():
+            control_step_impulse_ns[ch] += f_val * recorder.dt_s
+    return control_step_impulse_ns
 
 
 def compute_whole_body_com_and_locked_inertia(
@@ -295,7 +483,6 @@ def compute_foot_vertical_grf_n(model: mujoco.MjModel, data: mujoco.MjData) -> d
         sign_on_foot = 0.0
         for side, fgid in foot_gids.items():
             if g1 == floor_gid and g2 == fgid:
-                # mj_contactForce returns force on geom2 from geom1 in contact frame
                 side_hit = side
                 sign_on_foot = 1.0
             elif g2 == floor_gid and g1 == fgid:
@@ -305,7 +492,6 @@ def compute_foot_vertical_grf_n(model: mujoco.MjModel, data: mujoco.MjData) -> d
             continue
 
         mujoco.mj_contactForce(model, data, cid, wrench)
-        # Contact frame rows 0..2 are axis vectors in world coordinates (frame is 3x3 row-major)
         c_frame = con.frame.reshape(3, 3)
         f_world_on_geom2 = c_frame.T @ wrench[:3]
         f_world_on_foot = sign_on_foot * f_world_on_geom2

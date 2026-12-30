@@ -1,5 +1,7 @@
 {
   "series_id": "gait-v01",
+  "spec_revision": "P0.1",
+  "active_base_id": "B0",
   "python_version": "3.12.16",
   "platform": "Linux-6.18.65-x86_64-with-glibc2.39",
   "packages": {
@@ -14,6 +16,10 @@
   "base_xml_filename": "humanoid.xml",
   "base_xml_sha256": "85816f372c826d2094b4a598918233bd9c5843b2439119eece2733bdc2e0d073",
   "base_original_timestep_s": 0.003,
+  "approved_physics_timestep_s": 0.001,
+  "approved_frame_skip": 15,
+  "approved_control_period_s": 0.015,
+  "approved_contact_cost_weight": 0.0,
   "base_integrator": 1,
   "base_gravity_mps2": [
     0.0,
@@ -1296,19 +1302,34 @@
     }
   ],
   "anatomical_axis_report": {
+    "body_series_definition": {
+      "active_base_id": "B0",
+      "catalog": {
+        "B0": "現行 Gymnasium Humanoid-v5（足部は脛に0自由度で剛結された半径0.075 m球。足首自由度欠如は解釈上の制約として記録）",
+        "B1": "将来追加予定：足首 Pitch/Roll ＋ 有限面積足底",
+        "B2": "将来追加予定：前足部屈曲 ＋ 踵 ＋ 靴構造（P4 ハイヒール・履き替え対応）"
+      }
+    },
+    "approved_control_and_logging": {
+      "physics_timestep_s": 0.001,
+      "frame_skip": 15,
+      "control_period_s": 0.015,
+      "contact_cost_weight": 0.0,
+      "record_contact_per_physics_step": true
+    },
+    "ankle_interpretation_constraint": "B0 素体（現行 Humanoid-v5）では足部（right_foot, left_foot）が脛（shin）に 0 自由度で剛結された球（半径 0.075 m）であり、足首の底背屈（Pitch）・内外反（Roll）・内外旋（Yaw）自由度および有限面積足底を持たない。そのため足圧中心（CoP）移動や足関節トルクによる姿勢制御は表現されず、歩行時のバランス調整が股関節・体幹・歩隔へ寄る可能性があることを解釈上の制約として明記する。足首 Pitch/Roll＋有限面積足底は B1、前足部屈曲＋踵＋靴構造（P4）は B2 で段階導入する。",
     "shoulder_abduction": {
-      "summary": "Humanoid-v5 の肩関節は片側2軸の斜交ヒンジ（shoulder1, shoulder2）であり、純粋な解剖学的前後軸（x軸）単体ヒンジを持たない。基準姿勢 q=0 で上腕カプセルは胸郭座標 (±0.16, ∓0.16, -0.16) m の斜め45°（前額面投影で外転45°）を向く。q=0 近傍で前額面（y-z面）の外転方向の運動を担う主軸は shoulder1（右 axis=[2,1,1]/√6 で -q が外転、左 axis=[2,-1,1]/√6 で +q が外転）であり、shoulder1=0 のとき shoulder2（axis=[0,∓1,1]/√2）は前額面外転角を45°のまま不変に保ち矢状面振りのみを変える。有限回転角では内因性オイラー結合が生じるため、関節角指標（右 -q_right_shoulder1, 左 +q_left_shoulder1）と、胸郭局所座標での上腕ベクトル v = R_torso^T (x_elbow - x_shoulder) による幾何学的前額面外転角 atan2(∓v_y, -v_z) を併用可能とした。",
+      "summary": "Humanoid-v5 の肩関節は片側2軸の斜交ヒンジ（shoulder1, shoulder2）であり、基準姿勢 q=0 で上腕は前額面投影 45.00° 外転・矢状面投影 45.00° 屈曲にある。q=0 近傍で前額面外転を担う主軸は shoulder1（右 -q_right_shoulder1, 左 +q_left_shoulder1）であり、有限回転では胸郭局所座標での上腕ベクトル v = R_torso^T (x_elbow - x_shoulder) による幾何学的前額面外転角 atan2(∓v_y, -v_z) を併用する。",
       "right_joint_primary": "right_shoulder1 (sign: -1 for abduction, range [-85, +60] deg)",
       "left_joint_primary": "left_shoulder1 (sign: +1 for abduction, range [-60, +85] deg)",
       "rest_frontal_abduction_deg": 45.0
     },
     "hip_external_rotation": {
-      "summary": "股関節は thigh 上の3連続ヒンジ（hip_x -> hip_z -> hip_y の順）で構成され、第2ヒンジ hip_z が長軸回旋を表現する。right_hip_z は axis=[0,0,1]、left_hip_z は鏡像の axis=[0,0,-1] で定義されているため、左右とも負の関節角（-q < 0 -> 外旋角 -q > 0、可動域は外旋側 60°・内旋側 35°、すなわち q ∈ [-60°, +35°]）が外旋に対応する。足部（right_foot, left_foot）は脛（shin）に対して関節を持たない剛結球（0自由度）であるため足関節自体の内外旋は拘束されているが、歩行中の水平面足先角は骨盤回旋・股関節外転・屈曲・膝屈曲との三次元姿勢合成で股関節内因性外旋角（-q_hip_z）と乖離し得る。",
+      "summary": "thigh 上の3連続ヒンジ（hip_x -> hip_z -> hip_y）の第2ヒンジ hip_z（右 axis=[0,0,1], 左 axis=[0,0,-1]）が長軸回旋を表現し、左右とも -q > 0（q ∈ [-60°, +35°] の負側、最大 60°）が股関節外旋に対応する。",
       "right_joint": "right_hip_z (axis=[0,0,1], external_rotation_rad = -q, max_ext_deg = 60.0)",
       "left_joint": "left_hip_z (axis=[0,0,-1], external_rotation_rad = -q, max_ext_deg = 60.0)"
     },
     "foot_forward_axis": {
-      "summary": "right_foot / left_foot の局所前方軸を e_fwd_local = [1, 0, 0]（補助サイト *_foot_center -> *_foot_anterior と一致）と定義。進行方向単位水平ベクトル u_prog と左直交水平ベクトル u_left = [-u_prog_y, u_prog_x] に対し、世界座標の足前方軸 f = R_foot @ e_fwd_local の水平投影から、左足は +atan2(f·u_left, f·u_prog)、右足は -atan2(f·u_left, f·u_prog) で外向き正の足先角を算出する。",
       "local_axis": [
         1.0,
         0.0,
@@ -1318,10 +1339,6 @@
         "left": 0.0,
         "right": 0.0
       }
-    },
-    "default_contact_penalty_check": {
-      "humanoid_v5_default_contact_cost_weight": 5e-07,
-      "note": "Gymnasium Humanoid-v5 の既定値では contact_cost_weight=5e-7 が有効であるため、P1/P2 の環境生成時は contact_cost_weight=0.0 を明示指定して既定の接触罰を除去する必要がある。"
     }
   }
 }

@@ -1,15 +1,19 @@
 {
   "series_id": "gait-v01",
+  "spec_revision": "P0.1",
+  "base_id": "B0",
   "overall_status": "PASS",
   "seed": 20261230,
-  "elapsed_seconds": 32.80069112499996,
-  "total_checks": 556,
-  "pass_count": 556,
+  "elapsed_seconds": 34.134807608999836,
+  "total_checks": 575,
+  "pass_count": 575,
   "fail_count": 0,
   "skip_count": 0,
+  "option_c_candidates_evaluated": 6,
   "summary_by_group": [
     {
       "series_id": "gait-v01",
+      "base_id": "B0",
       "check_group": "structure",
       "total_checks": 94,
       "pass_count": 94,
@@ -20,6 +24,7 @@
     },
     {
       "series_id": "gait-v01",
+      "base_id": "B0",
       "check_group": "static_comparison",
       "total_checks": 28,
       "pass_count": 28,
@@ -30,6 +35,7 @@
     },
     {
       "series_id": "gait-v01",
+      "base_id": "B0",
       "check_group": "preload",
       "total_checks": 72,
       "pass_count": 72,
@@ -40,6 +46,7 @@
     },
     {
       "series_id": "gait-v01",
+      "base_id": "B0",
       "check_group": "free_decay",
       "total_checks": 144,
       "pass_count": 144,
@@ -50,6 +57,7 @@
     },
     {
       "series_id": "gait-v01",
+      "base_id": "B0",
       "check_group": "timestep_sensitivity",
       "total_checks": 36,
       "pass_count": 36,
@@ -60,6 +68,7 @@
     },
     {
       "series_id": "gait-v01",
+      "base_id": "B0",
       "check_group": "reaction",
       "total_checks": 144,
       "pass_count": 144,
@@ -70,6 +79,7 @@
     },
     {
       "series_id": "gait-v01",
+      "base_id": "B0",
       "check_group": "contact",
       "total_checks": 20,
       "pass_count": 20,
@@ -80,12 +90,24 @@
     },
     {
       "series_id": "gait-v01",
+      "base_id": "B0",
       "check_group": "sanity",
       "total_checks": 18,
       "pass_count": 18,
       "fail_count": 0,
       "skip_count": 0,
       "max_error": 0.0,
+      "group_status": "PASS"
+    },
+    {
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "check_group": "p01_option_c",
+      "total_checks": 19,
+      "pass_count": 19,
+      "fail_count": 0,
+      "skip_count": 0,
+      "max_error": 1.4210854715202004e-13,
       "group_status": "PASS"
     }
   ]

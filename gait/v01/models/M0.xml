@@ -1,5 +1,5 @@
-<mujoco model="gait-v01-M0">
-  <compiler angle="degree" inertiafromgeom="true" />
+<mujoco model="gait-v01-B0-M0">
+  <compiler angle="degree" inertiafromgeom="auto" />
   <default>
     <joint armature="1" damping="1" limited="true" />
     <geom conaffinity="1" condim="1" contype="1" margin="0.001" material="geom" rgba="0.8 0.6 .4 1" />

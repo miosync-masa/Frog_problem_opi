@@ -1,4 +1,4 @@
-"""Automated P0 mechanics verification suite for gait-v01 (SPEC §5 & ANTIGRAVITY.md)."""
+"""Automated P0 & P0.1 (Option C + B0 + per-physics-step impulse) mechanics verification suite."""
 
 from __future__ import annotations
 
@@ -27,18 +27,21 @@ from generate_models import (
 from observables import (
     BASE_ACTUATOR_NAMES,
     ConditionInvariantInterface,
+    PhysicsStepContactRecorder,
     compute_foot_toe_out_rad,
     compute_foot_vertical_grf_n,
     compute_hip_external_rotation_rad,
     compute_shoulder_abduction_rad,
     compute_torso_tilt_rad,
     compute_whole_body_com_and_locked_inertia,
+    step_control_with_physics_recording,
 )
 
 
 @dataclass
 class CheckRecord:
     series_id: str
+    base_id: str
     check_group: str
     check_name: str
     condition_id: str
@@ -60,12 +63,7 @@ def _estimate_free_decay_from_timeseries(
     dt_s: float,
     f_guess_hz: float,
 ) -> dict[str, float]:
-    """Estimate undamped natural frequency and damping ratio directly from MuJoCo q(t) time series.
-
-    Primary estimator: parabolic-interpolated local extrema timing + logarithmic decrement
-    (purely empirical from peak times and amplitudes, independent of analytical step-response form).
-    Cross-check estimator: nonlinear least-squares damped-oscillator fit.
-    """
+    """Estimate undamped natural frequency and damping ratio directly from MuJoCo q(t) time series."""
     abs_q = np.abs(qs)
     peak_times: list[float] = []
     peak_amps: list[float] = []
@@ -86,19 +84,16 @@ def _estimate_free_decay_from_timeseries(
     pt = np.asarray(peak_times, dtype=np.float64)
     pa = np.asarray(peak_amps, dtype=np.float64)
 
-    # Half-period from linear regression of peak arrival times
     idx = np.arange(len(pt), dtype=np.float64)
     half_period_s, _ = np.polyfit(idx, pt, 1)
     omega_d_pk = math.pi / float(half_period_s)
 
-    # Exponential decay rate sigma = zeta * omega_n from log-amplitude slope
     slope_ln_a, _ = np.polyfit(pt, np.log(pa), 1)
     sigma_pk = -float(slope_ln_a)
     omega_n_pk = math.sqrt(omega_d_pk**2 + sigma_pk**2)
     f_n_pk = omega_n_pk / (2.0 * math.pi)
     zeta_pk = sigma_pk / omega_n_pk
 
-    # Auxiliary nonlinear least-squares waveform cross-check
     def _damped_waveform(t: np.ndarray, amp: float, z: float, wn: float, c0: float) -> np.ndarray:
         wd = wn * np.sqrt(np.maximum(1.0 - z * z, 1.0e-12))
         return c0 + amp * np.exp(-z * wn * t) * (
@@ -157,7 +152,8 @@ def _movable_axes_for_condition(cfg: dict[str, Any], cond_id: str) -> list[dict[
                         "parent_body": parent_name,
                         "side": side,
                         "body_name": s_cfg["body_name"],
-                        "geom_name": s_cfg["geom_name"],
+                        "vis_geom_name": s_cfg["vis_geom_name"],
+                        "col_geom_name": s_cfg["col_geom_name"],
                         "joint_name": f"{s_cfg['body_name']}_{axis_name}",
                         "axis": axis_name,
                         "axis_vec": np.array(axis_vec, dtype=np.float64),
@@ -169,10 +165,184 @@ def _movable_axes_for_condition(cfg: dict[str, Any], cond_id: str) -> list[dict[
     return items
 
 
+def evaluate_option_c_glute_candidates(cfg: dict[str, Any], results_dir: Path) -> pd.DataFrame:
+    """Compare P0 reference sphere against Option C ellipsoid collision candidates."""
+    r0 = float(cfg["loads"]["reference_sphere_radius_m"])
+    vol_sphere_cm3 = (4.0 / 3.0) * math.pi * (r0**3) * 1.0e6
+
+    candidates = [
+        {
+            "candidate_id": "P0_reference_sphere_r78",
+            "adopted": False,
+            "type": "sphere",
+            "size_m": [0.078],
+            "pos_local_m": [0.0, 0.0, 0.0],
+            "quat_wxyz": [1.0, 0.0, 0.0, 0.0],
+            "description": "P0初案：半径78 mm球（大腿上端と初期貫通 -30.18 mm）",
+        },
+        {
+            "candidate_id": "C1_adopted_oblate_39_78_95",
+            "adopted": True,
+            "type": "ellipsoid",
+            "size_m": [0.039, 0.078, 0.095],
+            "pos_local_m": [0.0, 0.0, 0.0],
+            "quat_wxyz": [1.0, 0.0, 0.0, 0.0],
+            "description": "案C採用：重心同心・前後扁平楕円体 (39×78×95 mm)。初期貫通解消かつ股伸展+18.3°(マージン+15.0°)で接触",
+        },
+        {
+            "candidate_id": "C1_alt_oblate_40_78_92",
+            "adopted": False,
+            "type": "ellipsoid",
+            "size_m": [0.040, 0.078, 0.092],
+            "pos_local_m": [0.0, 0.0, 0.0],
+            "quat_wxyz": [1.0, 0.0, 0.0, 0.0],
+            "description": "案C比較1：重心同心・扁平楕円体 (40×78×92 mm)。直立隙間+3.04 mm",
+        },
+        {
+            "candidate_id": "C1_alt_short_40_78_78",
+            "adopted": False,
+            "type": "ellipsoid",
+            "size_m": [0.040, 0.078, 0.078],
+            "pos_local_m": [0.0, 0.0, 0.0],
+            "quat_wxyz": [1.0, 0.0, 0.0, 0.0],
+            "description": "案C比較2：重心同心・上下短縮楕円体 (40×78×78 mm)。固定M1では股伸展+20°でも非接触",
+        },
+        {
+            "candidate_id": "C2_pitched_pos15deg_44_78_90",
+            "adopted": False,
+            "type": "ellipsoid",
+            "size_m": [0.044, 0.078, 0.090],
+            "pos_local_m": [0.0, 0.0, 0.0],
+            "quat_wxyz": [
+                math.cos(math.radians(7.5)),
+                0.0,
+                math.sin(math.radians(7.5)),
+                0.0,
+            ],
+            "description": "案C比較3：重心同心・+15°ピッチ傾斜楕円体。下部が後方へ逃げるため伸展接触しにくい",
+        },
+        {
+            "candidate_id": "C3_posterior_offset_x-20_58_78_78",
+            "adopted": False,
+            "type": "ellipsoid",
+            "size_m": [0.058, 0.078, 0.078],
+            "pos_local_m": [-0.020, 0.0, 0.0],
+            "quat_wxyz": [1.0, 0.0, 0.0, 0.0],
+            "description": "案C比較4：重心固定のまま衝突殻のみ後方-20 mmオフセット。形状変更は小さいが重心と殻中心が非同心",
+        },
+    ]
+
+    ref_xml = build_condition_xml("M1", cfg)
+    m_ref = mujoco.MjModel.from_xml_string(ref_xml)
+    d_ref = mujoco.MjData(m_ref)
+    mujoco.mj_forward(m_ref, d_ref)
+    ref_mass, ref_com, ref_iner = compute_whole_body_com_and_locked_inertia(m_ref, d_ref)
+
+    rows: list[dict[str, Any]] = []
+    curve_rows: list[dict[str, Any]] = []
+
+    for cand in candidates:
+        override = {
+            "type": cand["type"],
+            "size_m": cand["size_m"],
+            "pos_local_m": cand["pos_local_m"],
+            "quat_wxyz": cand["quat_wxyz"],
+            "group": 2,
+        }
+        xml_c = build_condition_xml(
+            "M4",
+            cfg,
+            glute_thigh_contact=True,
+            glute_collision_override=override,
+        )
+        mc = mujoco.MjModel.from_xml_string(xml_c)
+        dc = mujoco.MjData(mc)
+        mujoco.mj_forward(mc, dc)
+
+        c_mass, c_com, c_iner = compute_whole_body_com_and_locked_inertia(mc, dc, ref_com=ref_com)
+        gid_l = mujoco.mj_name2id(mc, mujoco.mjtObj.mjOBJ_GEOM, "left_glute_geom")
+        gid_r = mujoco.mj_name2id(mc, mujoco.mjtObj.mjOBJ_GEOM, "right_glute_geom")
+        gid_lt = mujoco.mj_name2id(mc, mujoco.mjtObj.mjOBJ_GEOM, "left_thigh1")
+        jid_hy = mujoco.mj_name2id(mc, mujoco.mjtObj.mjOBJ_JOINT, "left_hip_y")
+
+        ft = np.zeros(6, dtype=np.float64)
+        d_q0_mm = float(mujoco.mj_geomDistance(mc, dc, gid_l, gid_lt, 5.0, ft) * 1000.0)
+        d_lr_mm = float(mujoco.mj_geomDistance(mc, dc, gid_l, gid_r, 5.0, ft) * 1000.0)
+        ncon_q0 = int(dc.ncon)
+
+        # Sweep hip_y from -45 deg (flexion) to +20 deg (max extension)
+        margin_onset_deg: float | None = None
+        geom_onset_deg: float | None = None
+        d_ext15_mm = 0.0
+        d_ext20_mm = 0.0
+
+        for deg10 in range(-450, 205, 5):
+            deg = deg10 / 10.0
+            mujoco.mj_resetData(mc, dc)
+            dc.qpos[mc.jnt_qposadr[jid_hy]] = math.radians(deg)
+            mujoco.mj_forward(mc, dc)
+            dist_mm = float(mujoco.mj_geomDistance(mc, dc, gid_l, gid_lt, 5.0, ft) * 1000.0)
+            if deg >= 0.0 and margin_onset_deg is None and dc.ncon > 0:
+                margin_onset_deg = deg
+            if deg >= 0.0 and geom_onset_deg is None and dist_mm <= 0.0:
+                geom_onset_deg = deg
+            if abs(deg - 15.0) < 1e-6:
+                d_ext15_mm = dist_mm
+            if abs(deg - 20.0) < 1e-6:
+                d_ext20_mm = dist_mm
+            if cand["candidate_id"] in (
+                "P0_reference_sphere_r78",
+                "C1_adopted_oblate_39_78_95",
+                "C1_alt_short_40_78_78",
+                "C3_posterior_offset_x-20_58_78_78",
+            ):
+                curve_rows.append(
+                    {
+                        "candidate_id": cand["candidate_id"],
+                        "hip_y_deg": deg,
+                        "clearance_mm": dist_mm,
+                    }
+                )
+
+        sz = cand["size_m"]
+        rx, ry, rz = (sz[0], sz[0], sz[0]) if len(sz) == 1 else (sz[0], sz[1], sz[2])
+        vol_cm3 = (4.0 / 3.0) * math.pi * rx * ry * rz * 1.0e6
+
+        rows.append(
+            {
+                "candidate_id": cand["candidate_id"],
+                "adopted": cand["adopted"],
+                "geom_type": cand["type"],
+                "semi_axes_mm": f"{rx*1000:.1f} x {ry*1000:.1f} x {rz*1000:.1f}",
+                "delta_axes_vs_r78_mm": f"{(rx-r0)*1000:+.1f}, {(ry-r0)*1000:+.1f}, {(rz-r0)*1000:+.1f}",
+                "offset_x_mm": cand["pos_local_m"][0] * 1000.0,
+                "volume_cm3": vol_cm3,
+                "volume_ratio_vs_r78": vol_cm3 / vol_sphere_cm3,
+                "upright_clearance_mm": d_q0_mm,
+                "upright_active_contacts": ncon_q0,
+                "inter_glute_clearance_mm": d_lr_mm,
+                "margin_contact_onset_hip_ext_deg": margin_onset_deg,
+                "surface_contact_onset_hip_ext_deg": geom_onset_deg,
+                "clearance_at_ext15deg_mm": d_ext15_mm,
+                "clearance_at_ext20deg_mm": d_ext20_mm,
+                "mass_diff_kg": abs(c_mass - ref_mass),
+                "com_diff_m": float(np.linalg.norm(c_com - ref_com)),
+                "max_inertia_diff_kgm2": float(np.max(np.abs(c_iner - ref_iner))),
+                "description": cand["description"],
+            }
+        )
+
+    df_cand = pd.DataFrame(rows)
+    df_cand.to_csv(results_dir / "p01_option_c_candidates.csv", index=False)
+    pd.DataFrame(curve_rows).to_csv(results_dir / "p01_glute_clearance_curve.csv", index=False)
+    return df_cand
+
+
 def run_p0_verification() -> dict[str, Any]:
     t_start = time.perf_counter()
     cfg = load_config()
     series_id = cfg["series_id"]
+    base_id = cfg["body_series"]["active_base_id"]
     th = cfg["p0_verification"]["thresholds"]
     timesteps = [float(dt) for dt in cfg["p0_verification"]["timesteps_s"]]
     seed = int(cfg["seed"])
@@ -180,6 +350,8 @@ def run_p0_verification() -> dict[str, Any]:
     written = write_all_models_and_metadata()
     results_dir = V01_DIR / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
+
+    df_candidates = evaluate_option_c_glute_candidates(cfg, results_dir)
 
     records: list[CheckRecord] = []
 
@@ -201,6 +373,7 @@ def run_p0_verification() -> dict[str, Any]:
         records.append(
             CheckRecord(
                 series_id=series_id,
+                base_id=base_id,
                 check_group=group,
                 check_name=name,
                 condition_id=cond_id,
@@ -217,7 +390,6 @@ def run_p0_verification() -> dict[str, Any]:
             )
         )
 
-    # Load generated M0..M5 models
     models: dict[str, mujoco.MjModel] = {}
     datas: dict[str, mujoco.MjData] = {}
     for cond_id in cfg["conditions"]:
@@ -234,15 +406,13 @@ def run_p0_verification() -> dict[str, Any]:
     dt_default = float(cfg["base_model"]["default_timestep_s"])
 
     # =========================================================================
-    # 1. Structure checks (SPEC §5 Row 1 + ANTIGRAVITY.md joint/parent checks)
+    # 1. Structure checks (SPEC §5 Row 1 + Option C 3-layer separation audit)
     # =========================================================================
-    expected_sphere_r = float(cfg["loads"]["sphere_radius_m"])
     expected_sphere_m = 0.50
-    expected_sphere_I = 0.4 * expected_sphere_m * (expected_sphere_r**2)
+    expected_sphere_I = np.array(cfg["loads"]["reference_principal_inertia_kgm2"], dtype=np.float64)
 
     for cond_id, cond_cfg in cfg["conditions"].items():
         m = models[cond_id]
-        # Floating base preserved (parent never fixed in full-body models)
         root_jid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, "root")
         is_free = root_jid == 0 and int(m.jnt_type[root_jid]) == int(mujoco.mjtJoint.mjJNT_FREE)
         add_check(
@@ -258,7 +428,7 @@ def run_p0_verification() -> dict[str, Any]:
             "bool",
             "exact",
             is_free,
-            "全身モデルが浮遊基部(root=free)を保持して読込完了",
+            f"base={base_id}, root=free",
         )
 
         exp_dof = int(cond_cfg["expected_added_dof"])
@@ -301,10 +471,16 @@ def run_p0_verification() -> dict[str, Any]:
         )
 
         if cond_id != "M0":
-            # Parent attachment & fixed/movable shape/mass/inertia equivalence
             for part_key in ("chest", "glute"):
                 p_cfg = cfg["loads"][part_key]
                 exp_parent = p_cfg["parent_body"]
+                exp_col_type = (
+                    int(mujoco.mjtGeom.mjGEOM_SPHERE)
+                    if p_cfg["collision_geom"]["type"] == "sphere"
+                    else int(mujoco.mjtGeom.mjGEOM_ELLIPSOID)
+                )
+                exp_col_size = np.array(p_cfg["collision_geom"]["size_m"], dtype=np.float64)
+
                 for side in ("left", "right"):
                     s_cfg = p_cfg["sides"][side]
                     bid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, s_cfg["body_name"])
@@ -325,28 +501,52 @@ def run_p0_verification() -> dict[str, Any]:
                         obs_parent == exp_parent,
                     )
 
-                    gid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, s_cfg["geom_name"])
-                    r_obs = float(m.geom_size[gid, 0])
+                    # Verify Option C 3-layer separation: inertial exact + vis group=1 + col group=2
+                    vis_gid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, s_cfg["vis_geom_name"])
+                    col_gid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, s_cfg["col_geom_name"])
                     m_obs = float(m.body_mass[bid])
+                    ipos_err = float(np.max(np.abs(m.body_ipos[bid])))
                     i_err = float(np.max(np.abs(m.body_inertia[bid] - expected_sphere_I)))
-                    geom_err = max(abs(r_obs - expected_sphere_r), abs(m_obs - expected_sphere_m), i_err)
+                    vis_ok = (
+                        vis_gid >= 0
+                        and int(m.geom_group[vis_gid]) == 1
+                        and int(m.geom_contype[vis_gid]) == 0
+                        and int(m.geom_conaffinity[vis_gid]) == 0
+                    )
+                    col_size_err = float(
+                        np.max(np.abs(m.geom_size[col_gid, : len(exp_col_size)] - exp_col_size))
+                    )
+                    col_ok = (
+                        col_gid >= 0
+                        and int(m.geom_group[col_gid]) == 2
+                        and int(m.geom_type[col_gid]) == exp_col_type
+                        and int(m.geom_contype[col_gid]) == 0
+                        and int(m.geom_conaffinity[col_gid]) == 0
+                        and col_size_err <= 1.0e-12
+                    )
+                    layer_err = max(
+                        abs(m_obs - expected_sphere_m),
+                        ipos_err,
+                        i_err,
+                        col_size_err,
+                        0.0 if (vis_ok and col_ok) else 1.0,
+                    )
                     add_check(
                         "structure",
-                        f"load_shape_mass_inertia_{part_key}",
+                        f"option_c_3layer_separation_{part_key}",
                         cond_id,
                         side,
                         "all",
                         dt_default,
-                        expected_sphere_m,
-                        m_obs,
-                        geom_err,
+                        "inertial+vis(g1)+col(g2)",
+                        f"m={m_obs:.2f},I={m.body_inertia[bid,0]:.7f},vis_ok={vis_ok},col_ok={col_ok}",
+                        layer_err,
                         "SI",
                         1.0e-12,
-                        geom_err <= 1.0e-12,
-                        f"r={r_obs:.4f}m, I={m.body_inertia[bid,0]:.7f}kg*m^2",
+                        layer_err <= 1.0e-12,
+                        "慣性定義・可視化形状(group=1)・衝突形状(group=2)の分離と質量/重心/慣性の厳密保持",
                     )
 
-            # Audit slide joints against unintended <default> inheritance
             for item in _movable_axes_for_condition(cfg, cond_id):
                 jid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, item["joint_name"])
                 qadr = int(m.jnt_qposadr[jid])
@@ -375,10 +575,13 @@ def run_p0_verification() -> dict[str, Any]:
                 )
 
     # =========================================================================
-    # 2. Static comparison checks (SPEC §5 Row 2: M2..M5 vs M1)
+    # 2. Static comparison checks (SPEC §5 Row 2 + P0 baseline exact invariance)
     # =========================================================================
     m1_mass, m1_com, m1_inertia = compute_whole_body_com_and_locked_inertia(models["M1"], datas["M1"])
     static_rows: list[dict[str, Any]] = []
+
+    p0_base_static_path = results_dir / "p0_baseline" / "p0_static_properties.csv"
+    df_p0_base = pd.read_csv(p0_base_static_path).set_index("condition_id") if p0_base_static_path.exists() else None
 
     for cond_id in cfg["conditions"]:
         mi_mass, mi_com, mi_inertia_own = compute_whole_body_com_and_locked_inertia(
@@ -390,6 +593,7 @@ def run_p0_verification() -> dict[str, Any]:
         static_rows.append(
             {
                 "series_id": series_id,
+                "base_id": base_id,
                 "condition_id": cond_id,
                 "total_mass_kg": mi_mass,
                 "com_x_m": float(mi_com[0]),
@@ -406,6 +610,38 @@ def run_p0_verification() -> dict[str, Any]:
                 "inertia_max_diff_vs_M1_kgm2": float(np.max(np.abs(mi_inertia_ref_m1 - m1_inertia))),
             }
         )
+
+        # Regression check against archived P0 baseline static properties
+        if df_p0_base is not None and cond_id in df_p0_base.index:
+            b_row = df_p0_base.loc[cond_id]
+            p0_m_diff = abs(mi_mass - float(b_row["total_mass_kg"]))
+            p0_c_diff = float(
+                np.linalg.norm(
+                    mi_com - np.array([b_row["com_x_m"], b_row["com_y_m"], b_row["com_z_m"]], dtype=np.float64)
+                )
+            )
+            p0_i_diff = max(
+                abs(float(mi_inertia_own[0, 0]) - float(b_row["Ixx_com_kgm2"])),
+                abs(float(mi_inertia_own[1, 1]) - float(b_row["Iyy_com_kgm2"])),
+                abs(float(mi_inertia_own[2, 2]) - float(b_row["Izz_com_kgm2"])),
+                abs(float(mi_inertia_own[0, 2]) - float(b_row["Ixz_com_kgm2"])),
+            )
+            max_p0_diff = max(p0_m_diff, p0_c_diff, p0_i_diff)
+            add_check(
+                "p01_option_c",
+                "invariance_vs_p0_baseline_mass_com_inertia",
+                cond_id,
+                "all",
+                "all",
+                dt_default,
+                0.0,
+                max_p0_diff,
+                max_p0_diff,
+                "SI",
+                1.0e-12,
+                max_p0_diff <= 1.0e-12,
+                "保存済みP0基準値と質量・重心・重力モーメント・慣性テンソルが完全一致",
+            )
 
         if cond_id in ("M2", "M3", "M4", "M5"):
             mass_diff = abs(mi_mass - m1_mass)
@@ -504,7 +740,6 @@ def run_p0_verification() -> dict[str, Any]:
 
             movable_items = _movable_axes_for_condition(cfg, cond_id)
 
-            # Row 3: Preload residual at upright q = 0
             for item in movable_items:
                 jid = mujoco.mj_name2id(mf, mujoco.mjtObj.mjOBJ_JOINT, item["joint_name"])
                 dof = int(mf.jnt_dofadr[jid])
@@ -528,7 +763,6 @@ def run_p0_verification() -> dict[str, Any]:
                     f"springref={item['springref_m']*1000:+.4f} mm",
                 )
 
-                # Row 4: Free decay from +1 mm on this single axis
                 mujoco.mj_resetData(mf, df)
                 qadr = int(mf.jnt_qposadr[jid])
                 df.qpos[qadr] = init_disp_m
@@ -590,7 +824,6 @@ def run_p0_verification() -> dict[str, Any]:
                 freq_by_dt.setdefault(key, {})[dt_s] = f_obs
                 pass_by_dt.setdefault(key, {})[dt_s] = bool(pre_ok and f_ok and z_ok)
 
-                # Save downsampled trace for M4/M5 left_chest_z & left_glute_x plots
                 if cond_id in ("M4", "M5") and item["joint_name"] in ("left_chest_z", "left_glute_x"):
                     stride = max(1, int(round(0.002 / dt_s)))
                     for tidx in range(0, len(ts), stride):
@@ -606,7 +839,6 @@ def run_p0_verification() -> dict[str, Any]:
                             }
                         )
 
-    # Row 5: Timestep sensitivity between 1 ms and 0.5 ms
     dt_coarse, dt_fine = timesteps[0], timesteps[1]
     for cond_id in ("M2", "M3", "M4", "M5"):
         for item in _movable_axes_for_condition(cfg, cond_id):
@@ -657,8 +889,6 @@ def run_p0_verification() -> dict[str, Any]:
 
             for item in _movable_axes_for_condition(cfg, cond_id):
                 mujoco.mj_resetData(mz, dz)
-                # Set knees to -2 deg (inside [-160, -2] deg range) so baseline nefc == 0
-                # and 100% of floating-base acceleration comes solely from the displaced load.
                 dz.qpos[mz.jnt_qposadr[rk_jid]] = math.radians(-2.0)
                 dz.qpos[mz.jnt_qposadr[lk_jid]] = math.radians(-2.0)
 
@@ -671,8 +901,6 @@ def run_p0_verification() -> dict[str, Any]:
                 dz.qpos[qadr] = reac_disp_m
                 mujoco.mj_forward(mz, dz)
 
-                # Initial acceleration reaction check at t = 0+ (qvel == 0):
-                # Spring pulls load in -axis (qacc[dadr] < 0); parent body CoM accelerates in +axis!
                 r_parent0 = dz.xmat[parent_bid].reshape(3, 3)
                 axis_world0 = r_parent0 @ item["axis_vec"]
                 load_qacc0 = float(dz.qacc[dadr])
@@ -758,56 +986,82 @@ def run_p0_verification() -> dict[str, Any]:
     pd.DataFrame(sample_trace_rows).to_csv(results_dir / "p0_sample_traces.csv", index=False)
 
     # =========================================================================
-    # 7. Contact checks (SPEC §5 Row 7 + §1 initial penetration & leakage audit)
+    # 7. Contact & Option C Zero-Penetration Checks (SPEC §5 Row 7 + P0.1)
     # =========================================================================
-    added_geom_names = {
+    added_col_names = {
         "left_chest_geom",
         "right_chest_geom",
         "left_glute_geom",
         "right_glute_geom",
     }
+    added_vis_names = {
+        "left_chest_vis",
+        "right_chest_vis",
+        "left_glute_vis",
+        "right_glute_vis",
+    }
+    all_added_geoms = added_col_names | added_vis_names
     arm_geom_names = set(cfg["contacts"]["arm_geoms"])
     thigh_geom_names = set(cfg["contacts"]["thigh_geoms"])
 
-    # 7a. Record exact upright surface-to-surface clearance audit on M4
+    # 7a. Upright surface-to-surface clearance audit on M4 collision geoms
     clearance_rows: list[dict[str, Any]] = []
     m4, d4 = models["M4"], datas["M4"]
-    for aname in sorted(added_geom_names):
+    for aname in sorted(added_col_names):
         aid = mujoco.mj_name2id(m4, mujoco.mjtObj.mjOBJ_GEOM, aname)
         for gid in range(m4.ngeom):
             if gid == aid:
                 continue
-            gname = mujoco.mj_id2name(m4, mujoco.mjtObj.mjOBJ_GEOM, gid)
+            gname = mujoco.mj_id2name(m4, mujoco.mjtObj.mjOBJ_GEOM, gid) or ""
+            if gname in added_vis_names:
+                continue
             fromto = np.zeros(6, dtype=np.float64)
             dist_m = float(mujoco.mj_geomDistance(m4, d4, aid, gid, 5.0, fromto))
+            is_target = ("chest" in aname and gname in arm_geom_names) or (
+                "glute" in aname and gname in thigh_geom_names
+            )
             clearance_rows.append(
                 {
-                    "added_geom": aname,
+                    "added_collision_geom": aname,
                     "other_geom": gname,
-                    "is_target_contact_pair": (
-                        ("chest" in aname and gname in arm_geom_names)
-                        or ("glute" in aname and gname in thigh_geom_names)
-                    ),
+                    "is_target_contact_pair": is_target,
                     "surface_distance_m": dist_m,
                     "surface_distance_mm": dist_m * 1000.0,
                     "penetrates_at_qpos0": dist_m < 0.0,
                 }
             )
-    pd.DataFrame(clearance_rows).sort_values(["added_geom", "surface_distance_m"]).to_csv(
-        results_dir / "p0_geometry_clearance.csv", index=False
+    df_cl = pd.DataFrame(clearance_rows).sort_values(["added_collision_geom", "surface_distance_m"])
+    df_cl.to_csv(results_dir / "p0_geometry_clearance.csv", index=False)
+
+    # P0.1 Option C check: ALL target contact pairs (chest-arm AND glute-thigh) have > +2.0 mm clearance at qpos0!
+    min_target_cl_m = float(df_cl[df_cl["is_target_contact_pair"]]["surface_distance_m"].min())
+    min_cl_thresh_m = float(th["min_upright_contact_clearance_m"])
+    add_check(
+        "p01_option_c",
+        "min_upright_target_pair_clearance",
+        "M4",
+        "both",
+        "all",
+        dt_default,
+        f">={min_cl_thresh_m:.4f}",
+        min_target_cl_m,
+        max(0.0, min_cl_thresh_m - min_target_cl_m),
+        "m",
+        min_cl_thresh_m,
+        min_target_cl_m >= min_cl_thresh_m,
+        f"min_clearance={min_target_cl_m*1000:+.2f} mm (臀部-大腿初期貫通 -30.18 mm が +3.83 mm へ解消)",
     )
 
-    # Helper to apply forced overlap pose (separate state instance!) so arms overlap chest & thighs overlap glutes
     def _set_forced_overlap_pose(m: mujoco.MjModel, d: mujoco.MjData) -> None:
         mujoco.mj_resetData(m, d)
-        # Adduct & flex upper arms forward/inward across anterior chest spheres; extend thighs into glute spheres
+        # Arms adducted forward across chest; hips at natural max extension (+20 deg within [-110, +20] deg limit)
         pose_deg = {
             "right_shoulder1": 45.0,
             "right_shoulder2": 35.0,
             "left_shoulder1": -45.0,
             "left_shoulder2": -35.0,
-            "right_hip_y": 10.0,
-            "left_hip_y": 10.0,
+            "right_hip_y": 20.0,
+            "left_hip_y": 20.0,
         }
         for jname, deg in pose_deg.items():
             jid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, jname)
@@ -821,6 +1075,7 @@ def run_p0_verification() -> dict[str, Any]:
             "glute_thigh": 0,
             "added_any": 0,
             "added_leakage": 0,
+            "vis_leakage": 0,
         }
         for cid in range(d.ncon):
             con = d.contact[cid]
@@ -829,25 +1084,24 @@ def run_p0_verification() -> dict[str, Any]:
             pair = {g1, g2}
             if "floor" in pair and ("left_foot" in pair or "right_foot" in pair):
                 counts["foot_floor"] += 1
-            has_added = bool(pair & added_geom_names)
-            if has_added:
+            if bool(pair & added_vis_names):
+                counts["vis_leakage"] += 1
+            if bool(pair & all_added_geoms):
                 counts["added_any"] += 1
                 is_ca = bool(pair & {"left_chest_geom", "right_chest_geom"}) and bool(pair & arm_geom_names)
                 is_gt = bool(pair & {"left_glute_geom", "right_glute_geom"}) and bool(pair & thigh_geom_names)
-                if is_ca:
+                if is_ca and not bool(pair & added_vis_names):
                     counts["chest_arm"] += 1
-                elif is_gt:
+                elif is_gt and not bool(pair & added_vis_names):
                     counts["glute_thigh"] += 1
                 else:
                     counts["added_leakage"] += 1
         return counts
 
-    # 7b. Base foot-floor contact & main-comparison zero added contact across M0..M5
     for cond_id in cfg["conditions"]:
         m = models[cond_id]
         d_test = mujoco.MjData(m)
         mujoco.mj_resetData(m, d_test)
-        # Lower root_z from 1.40 m to 1.29 m so both foot spheres (bottom at z = 1.40 - 1.293 = 0.107 m) rest on floor
         d_test.qpos[2] = 1.290
         mujoco.mj_forward(m, d_test)
         c_floor = _classify_contacts(m, d_test)
@@ -864,10 +1118,9 @@ def run_p0_verification() -> dict[str, Any]:
             "contacts",
             "==2",
             c_floor["foot_floor"] == 2,
-            "両足球(left_foot, right_foot)と床(floor)の接触成立",
+            "B0両足球と床の接触成立",
         )
 
-        # Even in forced overlap pose, main comparison M0..M5 must have ZERO added-shape contacts
         _set_forced_overlap_pose(m, d_test)
         c_forced_main = _classify_contacts(m, d_test)
         add_check(
@@ -883,10 +1136,37 @@ def run_p0_verification() -> dict[str, Any]:
             "contacts",
             0,
             c_forced_main["added_any"] == 0,
-            "主比較モデルでは強制重なり姿勢でも追加形状の接触はゼロ",
+            "主比較モデルでは強制重なり姿勢でも追加形状(可視・衝突とも)の接触ゼロ",
         )
 
-    # 7c. Independent ON/OFF contact bitmask positive/negative controls on separate models (M1 fixed & M4 movable)
+        # P0.1 Option C upright zero-penetration check WITH BOTH contact switches turned ON!
+        if cond_id != "M0":
+            xml_on = build_condition_xml(
+                cond_id,
+                cfg,
+                chest_arm_contact=True,
+                glute_thigh_contact=True,
+            )
+            m_on = mujoco.MjModel.from_xml_string(xml_on)
+            d_on = mujoco.MjData(m_on)
+            mujoco.mj_forward(m_on, d_on)
+            c_up_on = _classify_contacts(m_on, d_on)
+            add_check(
+                "p01_option_c",
+                "upright_zero_initial_contacts_when_switches_ON",
+                cond_id,
+                "both",
+                "all",
+                dt_default,
+                0,
+                c_up_on["added_any"],
+                c_up_on["added_any"],
+                "contacts",
+                0,
+                c_up_on["added_any"] == 0,
+                "胸部-腕および臀部-大腿接触ON時でも直立基準姿勢qpos0での初期接触・初期貫通ゼロ",
+            )
+
     for cond_id in ("M1", "M4"):
         for chest_on, glute_on in ((False, False), (True, False), (False, True), (True, True)):
             xml_c = build_condition_xml(
@@ -902,7 +1182,7 @@ def run_p0_verification() -> dict[str, Any]:
 
             ca_ok = (cc["chest_arm"] >= 2) if chest_on else (cc["chest_arm"] == 0)
             gt_ok = (cc["glute_thigh"] >= 2) if glute_on else (cc["glute_thigh"] == 0)
-            leak_ok = cc["added_leakage"] == 0
+            leak_ok = (cc["added_leakage"] == 0) and (cc["vis_leakage"] == 0)
             label = f"switch_chest_{'ON' if chest_on else 'OFF'}_glute_{'ON' if glute_on else 'OFF'}"
             add_check(
                 "contact",
@@ -912,17 +1192,45 @@ def run_p0_verification() -> dict[str, Any]:
                 "all",
                 dt_default,
                 f"ca={'>=2' if chest_on else '0'},gt={'>=2' if glute_on else '0'},leak=0",
-                f"ca={cc['chest_arm']},gt={cc['glute_thigh']},leak={cc['added_leakage']}",
+                f"ca={cc['chest_arm']},gt={cc['glute_thigh']},leak={cc['added_leakage']+cc['vis_leakage']}",
                 0.0 if (ca_ok and gt_ok and leak_ok) else 1.0,
                 "contacts",
                 "exact_routing",
                 bool(ca_ok and gt_ok and leak_ok),
-                "別状態での強制重なり陽性/陰性対照および非対象ペアへの接触漏れゼロ検査",
+                "股伸展+20°・腕内転での陽性/陰性対照および可視形状・非対象ペア漏れゼロ",
             )
 
     # =========================================================================
-    # 8. Sanity & Short Zero-Input Test (SPEC §5 Row 8 + ANTIGRAVITY.md)
+    # 8. Sanity, Zero-Input, & Per-Physics-Step Contact Impulse (1 ms x 15)
     # =========================================================================
+    ctrl_cfg = cfg["control_and_logging"]
+    approved_dt = float(ctrl_cfg["physics_timestep_s"])
+    approved_fskip = int(ctrl_cfg["frame_skip"])
+    approved_ctrl_dt = float(ctrl_cfg["control_period_s"])
+    approved_cc_w = float(ctrl_cfg["contact_cost_weight"])
+
+    cfg_timing_ok = (
+        abs(approved_dt - 0.001) <= 1.0e-12
+        and approved_fskip == 15
+        and abs(approved_dt * approved_fskip - approved_ctrl_dt) <= 1.0e-12
+        and abs(approved_cc_w) <= 1.0e-15
+    )
+    add_check(
+        "p01_option_c",
+        "approved_control_timing_and_zero_contact_penalty",
+        "ALL",
+        "all",
+        "all",
+        approved_dt,
+        "dt=0.001,skip=15,ctrl=0.015,cc_w=0.0",
+        f"dt={approved_dt},skip={approved_fskip},ctrl={approved_ctrl_dt},cc_w={approved_cc_w}",
+        0.0 if cfg_timing_ok else 1.0,
+        "config",
+        "exact",
+        cfg_timing_ok,
+        "承認設定(timestep=1ms, frame_skip=15, 制御周期=15ms, contact_cost_weight=0.0)",
+    )
+
     ref_iface_core = ConditionInvariantInterface.from_model(
         m0, exclude_root_xy=True, include_cinert_cvel_act_ext=False
     )
@@ -950,8 +1258,10 @@ def run_p0_verification() -> dict[str, Any]:
             m, exclude_root_xy=True, include_cinert_cvel_act_ext=True
         )
 
-        obs_match = (iface_core.obs_names == ref_iface_core.obs_names) and (
-            iface_full.obs_names == ref_iface_full.obs_names
+        obs_match = (
+            (iface_core.obs_names == ref_iface_core.obs_names)
+            and (iface_core.proprio_with_prev_act_names == ref_iface_core.proprio_with_prev_act_names)
+            and (iface_full.obs_names == ref_iface_full.obs_names)
         )
         act_match = (iface_core.actuator_names == BASE_ACTUATOR_NAMES) and (
             iface_core.actuator_names == ref_iface_core.actuator_names
@@ -964,13 +1274,53 @@ def run_p0_verification() -> dict[str, Any]:
             "all",
             "all",
             dt_default,
-            f"obs={len(ref_iface_core.obs_names)}/{len(ref_iface_full.obs_names)},act={len(BASE_ACTUATOR_NAMES)}",
-            f"obs={len(iface_core.obs_names)}/{len(iface_full.obs_names)},act={len(iface_core.actuator_names)}",
+            f"proprio={len(ref_iface_core.obs_names)}/{len(ref_iface_core.proprio_with_prev_act_names)},act={len(BASE_ACTUATOR_NAMES)}",
+            f"proprio={len(iface_core.obs_names)}/{len(iface_core.proprio_with_prev_act_names)},act={len(iface_core.actuator_names)}",
             0.0 if (obs_match and act_match) else 1.0,
             "schema",
             "exact",
             bool(obs_match and act_match),
-            "素体関節・ボディ名で統一し負荷状態を隠蔽した観測/駆動順序の完全一致",
+            "B0素体名で統一した固有受容観測(45/62次元)および駆動(17次元)順序の完全一致",
+        )
+
+        # Verify PhysicsStepContactRecorder across 40 control steps (40 x 15 = 600 physics steps = 0.60 s)
+        mr_ctrl = mujoco.MjModel.from_xml_string(build_condition_xml(cond_id, cfg, timestep_s=approved_dt))
+        dr_ctrl = mujoco.MjData(mr_ctrl)
+        rec = PhysicsStepContactRecorder.for_model(mr_ctrl)
+        zero_ctrl = np.zeros(mr_ctrl.nu, dtype=np.float64)
+        sum_step_imp_l = 0.0
+        sum_step_imp_r = 0.0
+        for _ in range(40):
+            c_imp = step_control_with_physics_recording(
+                mr_ctrl, dr_ctrl, zero_ctrl, rec, frame_skip=approved_fskip
+            )
+            sum_step_imp_l += c_imp["left_foot_floor"]
+            sum_step_imp_r += c_imp["right_foot_floor"]
+        imp_err = max(
+            abs(sum_step_imp_l - rec.cumulative_impulse_mag_ns["left_foot_floor"]),
+            abs(sum_step_imp_r - rec.cumulative_impulse_mag_ns["right_foot_floor"]),
+        )
+        rec_ok = (
+            rec.physics_steps == 40 * approved_fskip
+            and imp_err <= 1.0e-12
+            and rec.cumulative_impulse_mag_ns["left_foot_floor"] > 10.0
+            and rec.cumulative_impulse_mag_ns["right_foot_floor"] > 10.0
+            and rec.cumulative_impulse_mag_ns["added_leakage"] == 0.0
+        )
+        add_check(
+            "p01_option_c",
+            "per_physics_step_contact_impulse_recorder",
+            cond_id,
+            "both",
+            "all",
+            approved_dt,
+            40 * approved_fskip,
+            rec.physics_steps,
+            imp_err if rec_ok else 1.0,
+            "N*s",
+            1.0e-12,
+            rec_ok,
+            f"J_L={rec.cumulative_impulse_mag_ns['left_foot_floor']:.2f}N*s, J_R={rec.cumulative_impulse_mag_ns['right_foot_floor']:.2f}N*s (1ms単位積算)",
         )
 
         for dt_s in timesteps:
@@ -981,12 +1331,15 @@ def run_p0_verification() -> dict[str, Any]:
                 mr, exclude_root_xy=True, include_cinert_cvel_act_ext=True
             )
 
-            # Deterministic small initial perturbation on base joints ONLY (identical across M0..M5)
             rng = np.random.default_rng(seed)
             mujoco.mj_resetData(mr, dr)
             noise_q = rng.uniform(-1.0e-3, 1.0e-3, size=len(iface_r.hinge_dof_indices))
             for jname, dq in zip(
-                (name.split(":")[1] for name in iface_r.obs_names if name.startswith("qpos:") and not name.startswith("qpos:root_")),
+                (
+                    name.split(":")[1]
+                    for name in iface_r.obs_names
+                    if name.startswith("qpos:") and not name.startswith("qpos:root_")
+                ),
                 noise_q,
             ):
                 jid = mujoco.mj_name2id(mr, mujoco.mjtObj.mjOBJ_JOINT, jname)
@@ -1012,6 +1365,7 @@ def run_p0_verification() -> dict[str, Any]:
             fall_reason = "none"
             max_abs_qvel = 0.0
             max_foot_fz_n = 0.0
+            foot_impulse_z_ns = 0.0
             max_load_disp_mm = 0.0
 
             movable_jids = [
@@ -1020,7 +1374,7 @@ def run_p0_verification() -> dict[str, Any]:
             ]
 
             steps_executed = 0
-            for step_idx in range(1, n_steps_zi + 1):
+            for _ in range(1, n_steps_zi + 1):
                 mujoco.mj_step(mr, dr)
                 steps_executed += 1
                 obs_vec = iface_r.extract_obs(dr, include_cinert_cvel_act_ext=True)
@@ -1044,6 +1398,7 @@ def run_p0_verification() -> dict[str, Any]:
 
                 grf = compute_foot_vertical_grf_n(mr, dr)
                 max_foot_fz_n = max(max_foot_fz_n, grf["left"], grf["right"])
+                foot_impulse_z_ns += (grf["left"] + grf["right"]) * dt_s
 
                 left_hold_cnt = (left_hold_cnt + 1) if grf["left"] > td_thresh_n else 0
                 right_hold_cnt = (right_hold_cnt + 1) if grf["right"] > td_thresh_n else 0
@@ -1079,7 +1434,6 @@ def run_p0_verification() -> dict[str, Any]:
                 and (added_contacts_total == 0)
             )
 
-            # Sample biomechanical observables at end of run to ensure finite values
             _ = compute_hip_external_rotation_rad(mr, dr)
             _ = compute_shoulder_abduction_rad(mr, dr)
             _ = compute_foot_toe_out_rad(mr, dr)
@@ -1097,12 +1451,13 @@ def run_p0_verification() -> dict[str, Any]:
                 "status",
                 "all_clean",
                 sanity_ok,
-                f"natural_fall_t={fall_time if fall_time is not None else 'none'}s ({fall_reason}), max|qvel|={max_abs_qvel:.2f}",
+                f"natural_fall_t={fall_time if fall_time is not None else 'none'}s ({fall_reason}), foot_Jz={foot_impulse_z_ns:.1f}N*s",
             )
 
             zero_input_rows.append(
                 {
                     "series_id": series_id,
+                    "base_id": base_id,
                     "trial_category": "p0_zero_input_sanity_not_gait",
                     "condition_id": cond_id,
                     "seed": seed,
@@ -1112,6 +1467,7 @@ def run_p0_verification() -> dict[str, Any]:
                     "left_touchdown_s": left_td_time,
                     "right_touchdown_s": right_td_time,
                     "peak_foot_grf_n": max_foot_fz_n,
+                    "total_foot_vertical_impulse_ns": foot_impulse_z_ns,
                     "natural_fall_detected_s": fall_time,
                     "natural_fall_reason": fall_reason,
                     "max_abs_qvel": max_abs_qvel,
@@ -1124,9 +1480,6 @@ def run_p0_verification() -> dict[str, Any]:
 
     pd.DataFrame(zero_input_rows).to_csv(results_dir / "p0_zero_input.csv", index=False)
 
-    # =========================================================================
-    # Write detailed checks CSV & group summary CSV
-    # =========================================================================
     df_checks = pd.DataFrame([asdict(r) for r in records])
     df_checks.to_csv(results_dir / "p0_checks.csv", index=False)
 
@@ -1139,6 +1492,7 @@ def run_p0_verification() -> dict[str, Any]:
         "reaction",
         "contact",
         "sanity",
+        "p01_option_c",
     ]
     summary_rows: list[dict[str, Any]] = []
     for grp in group_order:
@@ -1147,6 +1501,7 @@ def run_p0_verification() -> dict[str, Any]:
             summary_rows.append(
                 {
                     "series_id": series_id,
+                    "base_id": base_id,
                     "check_group": grp,
                     "total_checks": 0,
                     "pass_count": 0,
@@ -1160,10 +1515,15 @@ def run_p0_verification() -> dict[str, Any]:
         n_pass = int((sub["status"] == "PASS").sum())
         n_fail = int((sub["status"] == "FAIL").sum())
         n_skip = int((sub["status"] == "SKIP").sum())
-        grp_status = "PASS" if (n_fail == 0 and n_skip == 0 and n_pass == len(sub)) else ("FAIL" if n_fail > 0 else "SKIP")
+        grp_status = (
+            "PASS"
+            if (n_fail == 0 and n_skip == 0 and n_pass == len(sub))
+            else ("FAIL" if n_fail > 0 else "SKIP")
+        )
         summary_rows.append(
             {
                 "series_id": series_id,
+                "base_id": base_id,
                 "check_group": grp,
                 "total_checks": int(len(sub)),
                 "pass_count": n_pass,
@@ -1186,6 +1546,8 @@ def run_p0_verification() -> dict[str, Any]:
 
     run_info = {
         "series_id": series_id,
+        "spec_revision": cfg.get("spec_revision", "P0.1"),
+        "base_id": base_id,
         "overall_status": "PASS" if overall_pass else "HOLD",
         "seed": seed,
         "elapsed_seconds": elapsed_s,
@@ -1193,6 +1555,7 @@ def run_p0_verification() -> dict[str, Any]:
         "pass_count": int((df_checks["status"] == "PASS").sum()),
         "fail_count": int((df_checks["status"] == "FAIL").sum()),
         "skip_count": int((df_checks["status"] == "SKIP").sum()),
+        "option_c_candidates_evaluated": int(len(df_candidates)),
         "summary_by_group": summary_rows,
     }
     (results_dir / "p0_run_info.json").write_text(
@@ -1204,7 +1567,7 @@ def run_p0_verification() -> dict[str, Any]:
 if __name__ == "__main__":
     info = run_p0_verification()
     print(
-        f"[gait-v01] P0 overall={info['overall_status']} "
+        f"[gait-v01 {info['spec_revision']} / {info['base_id']}] overall={info['overall_status']} "
         f"({info['pass_count']}/{info['total_checks']} PASS, "
         f"FAIL={info['fail_count']}, SKIP={info['skip_count']}) "
         f"in {info['elapsed_seconds']:.2f}s"
