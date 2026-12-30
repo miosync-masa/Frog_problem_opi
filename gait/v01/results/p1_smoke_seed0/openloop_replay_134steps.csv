@@ -1,0 +1,7 @@
+condition_id,replay_ctrl_steps,replay_duration_s,added_dof_init,max_ctrl_diff_vs_M1,max_actual_torque_diff_nm_vs_M1,openloop_unfallen_time_s,max_pelvis_pos_diff_vs_M1_mm,final_pelvis_pos_diff_vs_M1_mm
+M0,134,2.01,none,0.0,0.0,1.223,186.50969289649694,125.11449272526764
+M1,134,2.01,none,0.0,0.0,1.303,0.0,0.0
+M2,134,2.01,"q_slide=0,qvel_slide=0 (co-moving M1 pose)",0.0,0.0,1.31,68.2836397392589,65.68909745383044
+M3,134,2.01,"q_slide=0,qvel_slide=0 (co-moving M1 pose)",0.0,0.0,1.303,9.363019508667557,2.5165021960764684
+M4,134,2.01,"q_slide=0,qvel_slide=0 (co-moving M1 pose)",0.0,0.0,1.31,56.50076423449931,54.41662122671292
+M5,134,2.01,"q_slide=0,qvel_slide=0 (co-moving M1 pose)",0.0,0.0,1.307,32.909266107580734,29.09812920382838
