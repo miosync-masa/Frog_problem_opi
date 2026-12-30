@@ -1,0 +1,557 @@
+series_id,check_group,check_name,condition_id,side,axis,dt_s,expected,observed,error,unit,threshold,status,note
+gait-v01,structure,xml_load_and_floating_root,M0,all,all,0.001,free_root,free_root,0.0,bool,exact,PASS,全身モデルが浮遊基部(root=free)を保持して読込完了
+gait-v01,structure,added_dof,M0,all,all,0.001,0,0,0.0,dof,0.0,PASS,"nq=24, nv=23"
+gait-v01,structure,added_mass,M0,all,all,0.001,0.0,0.0,0.0,kg,1e-08,PASS,total_mass=42.11603049 kg
+gait-v01,structure,xml_load_and_floating_root,M1,all,all,0.001,free_root,free_root,0.0,bool,exact,PASS,全身モデルが浮遊基部(root=free)を保持して読込完了
+gait-v01,structure,added_dof,M1,all,all,0.001,0,0,0.0,dof,0.0,PASS,"nq=24, nv=23"
+gait-v01,structure,added_mass,M1,all,all,0.001,2.0,2.0,0.0,kg,1e-08,PASS,total_mass=44.11603049 kg
+gait-v01,structure,parent_body_chest,M1,left,all,0.001,torso,torso,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_chest,M1,left,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,parent_body_chest,M1,right,all,0.001,torso,torso,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_chest,M1,right,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,parent_body_glute,M1,left,all,0.001,pelvis,pelvis,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_glute,M1,left,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,parent_body_glute,M1,right,all,0.001,pelvis,pelvis,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_glute,M1,right,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,xml_load_and_floating_root,M2,all,all,0.001,free_root,free_root,0.0,bool,exact,PASS,全身モデルが浮遊基部(root=free)を保持して読込完了
+gait-v01,structure,added_dof,M2,all,all,0.001,6,6,0.0,dof,0.0,PASS,"nq=30, nv=29"
+gait-v01,structure,added_mass,M2,all,all,0.001,2.0,2.0,0.0,kg,1e-08,PASS,total_mass=44.11603049 kg
+gait-v01,structure,parent_body_chest,M2,left,all,0.001,torso,torso,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_chest,M2,left,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,parent_body_chest,M2,right,all,0.001,torso,torso,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_chest,M2,right,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,parent_body_glute,M2,left,all,0.001,pelvis,pelvis,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_glute,M2,left,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,parent_body_glute,M2,right,all,0.001,pelvis,pelvis,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_glute,M2,right,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,joint_no_default_leakage_chest,M2,left,x,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=154.755, c=2.6389"
+gait-v01,structure,joint_no_default_leakage_chest,M2,left,y,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=149.278, c=2.5918"
+gait-v01,structure,joint_no_default_leakage_chest,M2,left,z,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=255.820, c=3.3929"
+gait-v01,structure,joint_no_default_leakage_chest,M2,right,x,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=154.755, c=2.6389"
+gait-v01,structure,joint_no_default_leakage_chest,M2,right,y,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=149.278, c=2.5918"
+gait-v01,structure,joint_no_default_leakage_chest,M2,right,z,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=255.820, c=3.3929"
+gait-v01,structure,xml_load_and_floating_root,M3,all,all,0.001,free_root,free_root,0.0,bool,exact,PASS,全身モデルが浮遊基部(root=free)を保持して読込完了
+gait-v01,structure,added_dof,M3,all,all,0.001,6,6,0.0,dof,0.0,PASS,"nq=30, nv=29"
+gait-v01,structure,added_mass,M3,all,all,0.001,2.0,2.0,0.0,kg,1e-08,PASS,total_mass=44.11603049 kg
+gait-v01,structure,parent_body_chest,M3,left,all,0.001,torso,torso,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_chest,M3,left,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,parent_body_chest,M3,right,all,0.001,torso,torso,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_chest,M3,right,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,parent_body_glute,M3,left,all,0.001,pelvis,pelvis,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_glute,M3,left,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,parent_body_glute,M3,right,all,0.001,pelvis,pelvis,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_glute,M3,right,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,joint_no_default_leakage_glute,M3,left,x,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=154.755, c=2.6389"
+gait-v01,structure,joint_no_default_leakage_glute,M3,left,y,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=149.278, c=2.5918"
+gait-v01,structure,joint_no_default_leakage_glute,M3,left,z,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=255.820, c=3.3929"
+gait-v01,structure,joint_no_default_leakage_glute,M3,right,x,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=154.755, c=2.6389"
+gait-v01,structure,joint_no_default_leakage_glute,M3,right,y,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=149.278, c=2.5918"
+gait-v01,structure,joint_no_default_leakage_glute,M3,right,z,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=255.820, c=3.3929"
+gait-v01,structure,xml_load_and_floating_root,M4,all,all,0.001,free_root,free_root,0.0,bool,exact,PASS,全身モデルが浮遊基部(root=free)を保持して読込完了
+gait-v01,structure,added_dof,M4,all,all,0.001,12,12,0.0,dof,0.0,PASS,"nq=36, nv=35"
+gait-v01,structure,added_mass,M4,all,all,0.001,2.0,2.0,0.0,kg,1e-08,PASS,total_mass=44.11603049 kg
+gait-v01,structure,parent_body_chest,M4,left,all,0.001,torso,torso,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_chest,M4,left,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,parent_body_chest,M4,right,all,0.001,torso,torso,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_chest,M4,right,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,parent_body_glute,M4,left,all,0.001,pelvis,pelvis,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_glute,M4,left,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,parent_body_glute,M4,right,all,0.001,pelvis,pelvis,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_glute,M4,right,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,joint_no_default_leakage_chest,M4,left,x,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=154.755, c=2.6389"
+gait-v01,structure,joint_no_default_leakage_chest,M4,left,y,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=149.278, c=2.5918"
+gait-v01,structure,joint_no_default_leakage_chest,M4,left,z,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=255.820, c=3.3929"
+gait-v01,structure,joint_no_default_leakage_chest,M4,right,x,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=154.755, c=2.6389"
+gait-v01,structure,joint_no_default_leakage_chest,M4,right,y,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=149.278, c=2.5918"
+gait-v01,structure,joint_no_default_leakage_chest,M4,right,z,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=255.820, c=3.3929"
+gait-v01,structure,joint_no_default_leakage_glute,M4,left,x,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=154.755, c=2.6389"
+gait-v01,structure,joint_no_default_leakage_glute,M4,left,y,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=149.278, c=2.5918"
+gait-v01,structure,joint_no_default_leakage_glute,M4,left,z,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=255.820, c=3.3929"
+gait-v01,structure,joint_no_default_leakage_glute,M4,right,x,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=154.755, c=2.6389"
+gait-v01,structure,joint_no_default_leakage_glute,M4,right,y,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=149.278, c=2.5918"
+gait-v01,structure,joint_no_default_leakage_glute,M4,right,z,0.001,0.0,2.842170943040401e-14,2.842170943040401e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=255.820, c=3.3929"
+gait-v01,structure,xml_load_and_floating_root,M5,all,all,0.001,free_root,free_root,0.0,bool,exact,PASS,全身モデルが浮遊基部(root=free)を保持して読込完了
+gait-v01,structure,added_dof,M5,all,all,0.001,12,12,0.0,dof,0.0,PASS,"nq=36, nv=35"
+gait-v01,structure,added_mass,M5,all,all,0.001,2.0,2.0,0.0,kg,1e-08,PASS,total_mass=44.11603049 kg
+gait-v01,structure,parent_body_chest,M5,left,all,0.001,torso,torso,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_chest,M5,left,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,parent_body_chest,M5,right,all,0.001,torso,torso,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_chest,M5,right,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,parent_body_glute,M5,left,all,0.001,pelvis,pelvis,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_glute,M5,left,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,parent_body_glute,M5,right,all,0.001,pelvis,pelvis,0.0,name,exact,PASS,
+gait-v01,structure,load_shape_mass_inertia_glute,M5,right,all,0.001,0.5,0.5,0.0,SI,1e-12,PASS,"r=0.0780m, I=0.0012168kg*m^2"
+gait-v01,structure,joint_no_default_leakage_chest,M5,left,x,0.001,0.0,5.684341886080802e-14,5.684341886080802e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=309.511, c=3.7320"
+gait-v01,structure,joint_no_default_leakage_chest,M5,left,y,0.001,0.0,5.684341886080802e-14,5.684341886080802e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=298.556, c=3.6654"
+gait-v01,structure,joint_no_default_leakage_chest,M5,left,z,0.001,0.0,0.0,0.0,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=511.640, c=4.7983"
+gait-v01,structure,joint_no_default_leakage_chest,M5,right,x,0.001,0.0,5.684341886080802e-14,5.684341886080802e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=309.511, c=3.7320"
+gait-v01,structure,joint_no_default_leakage_chest,M5,right,y,0.001,0.0,5.684341886080802e-14,5.684341886080802e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=298.556, c=3.6654"
+gait-v01,structure,joint_no_default_leakage_chest,M5,right,z,0.001,0.0,0.0,0.0,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=511.640, c=4.7983"
+gait-v01,structure,joint_no_default_leakage_glute,M5,left,x,0.001,0.0,5.684341886080802e-14,5.684341886080802e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=309.511, c=3.7320"
+gait-v01,structure,joint_no_default_leakage_glute,M5,left,y,0.001,0.0,5.684341886080802e-14,5.684341886080802e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=298.556, c=3.6654"
+gait-v01,structure,joint_no_default_leakage_glute,M5,left,z,0.001,0.0,0.0,0.0,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=511.640, c=4.7983"
+gait-v01,structure,joint_no_default_leakage_glute,M5,right,x,0.001,0.0,5.684341886080802e-14,5.684341886080802e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=309.511, c=3.7320"
+gait-v01,structure,joint_no_default_leakage_glute,M5,right,y,0.001,0.0,5.684341886080802e-14,5.684341886080802e-14,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=298.556, c=3.6654"
+gait-v01,structure,joint_no_default_leakage_glute,M5,right,z,0.001,0.0,0.0,0.0,SI,1e-12,PASS,"arm=0.0, fric=0.0, lim=0, k=511.640, c=4.7983"
+gait-v01,static_comparison,mass_diff_vs_M1,M2,all,all,0.001,44.11603049212988,44.11603049212988,0.0,kg,1e-08,PASS,
+gait-v01,static_comparison,com_diff_norm_vs_M1,M2,all,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,locked_inertia_max_diff_vs_M1,M2,all,all,0.001,0.0,0.0,0.0,kg*m^2,1e-07,PASS,共通重心(M1重心)まわりの剛体化全身慣性テンソル全9成分の最大差
+gait-v01,static_comparison,load_pos_diff_vs_M1_chest,M2,left,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,load_pos_diff_vs_M1_chest,M2,right,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,load_pos_diff_vs_M1_glute,M2,left,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,load_pos_diff_vs_M1_glute,M2,right,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,mass_diff_vs_M1,M3,all,all,0.001,44.11603049212988,44.11603049212988,0.0,kg,1e-08,PASS,
+gait-v01,static_comparison,com_diff_norm_vs_M1,M3,all,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,locked_inertia_max_diff_vs_M1,M3,all,all,0.001,0.0,0.0,0.0,kg*m^2,1e-07,PASS,共通重心(M1重心)まわりの剛体化全身慣性テンソル全9成分の最大差
+gait-v01,static_comparison,load_pos_diff_vs_M1_chest,M3,left,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,load_pos_diff_vs_M1_chest,M3,right,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,load_pos_diff_vs_M1_glute,M3,left,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,load_pos_diff_vs_M1_glute,M3,right,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,mass_diff_vs_M1,M4,all,all,0.001,44.11603049212988,44.11603049212988,0.0,kg,1e-08,PASS,
+gait-v01,static_comparison,com_diff_norm_vs_M1,M4,all,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,locked_inertia_max_diff_vs_M1,M4,all,all,0.001,0.0,0.0,0.0,kg*m^2,1e-07,PASS,共通重心(M1重心)まわりの剛体化全身慣性テンソル全9成分の最大差
+gait-v01,static_comparison,load_pos_diff_vs_M1_chest,M4,left,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,load_pos_diff_vs_M1_chest,M4,right,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,load_pos_diff_vs_M1_glute,M4,left,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,load_pos_diff_vs_M1_glute,M4,right,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,mass_diff_vs_M1,M5,all,all,0.001,44.11603049212988,44.11603049212988,0.0,kg,1e-08,PASS,
+gait-v01,static_comparison,com_diff_norm_vs_M1,M5,all,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,locked_inertia_max_diff_vs_M1,M5,all,all,0.001,0.0,0.0,0.0,kg*m^2,1e-07,PASS,共通重心(M1重心)まわりの剛体化全身慣性テンソル全9成分の最大差
+gait-v01,static_comparison,load_pos_diff_vs_M1_chest,M5,left,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,load_pos_diff_vs_M1_chest,M5,right,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,load_pos_diff_vs_M1_glute,M5,left,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,static_comparison,load_pos_diff_vs_M1_glute,M5,right,all,0.001,0.0,0.0,0.0,m,1e-07,PASS,
+gait-v01,preload,upright_residual_chest,M2,left,x,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M2,left,x,0.001,2.8,2.799999874916826,4.467256215739164e-08,Hz (err=rel),0.01,PASS,"n_extrema=11, lsq=2.800000Hz"
+gait-v01,free_decay,damping_ratio_chest,M2,left,x,0.001,0.15,0.15000000037844793,3.78447939652915e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M2,left,y,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M2,left,y,0.001,2.7499999999999996,2.749999792796207,7.53468335804283e-08,Hz (err=rel),0.01,PASS,"n_extrema=10, lsq=2.750000Hz"
+gait-v01,free_decay,damping_ratio_chest,M2,left,y,0.001,0.15,0.14999999628489824,3.7151017540093534e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M2,left,z,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=+19.1736 mm
+gait-v01,free_decay,undamped_freq_chest,M2,left,z,0.001,3.6,3.5999995432396825,1.268778659913039e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.600000Hz"
+gait-v01,free_decay,damping_ratio_chest,M2,left,z,0.001,0.15,0.1500000029395751,2.939575111104986e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M2,right,x,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M2,right,x,0.001,2.8,2.799999874916826,4.467256215739164e-08,Hz (err=rel),0.01,PASS,"n_extrema=11, lsq=2.800000Hz"
+gait-v01,free_decay,damping_ratio_chest,M2,right,x,0.001,0.15,0.15000000037844793,3.78447939652915e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M2,right,y,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M2,right,y,0.001,2.7499999999999996,2.749999792796207,7.53468335804283e-08,Hz (err=rel),0.01,PASS,"n_extrema=10, lsq=2.750000Hz"
+gait-v01,free_decay,damping_ratio_chest,M2,right,y,0.001,0.15,0.14999999628489824,3.7151017540093534e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M2,right,z,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=+19.1736 mm
+gait-v01,free_decay,undamped_freq_chest,M2,right,z,0.001,3.6,3.5999995432396825,1.268778659913039e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.600000Hz"
+gait-v01,free_decay,damping_ratio_chest,M2,right,z,0.001,0.15,0.1500000029395751,2.939575111104986e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M3,left,x,0.001,0.0,1.387778780781446e-17,1.387778780781446e-17,N,1e-05,PASS,springref=+0.2536 mm
+gait-v01,free_decay,undamped_freq_glute,M3,left,x,0.001,2.8,2.799999874916826,4.467256215739164e-08,Hz (err=rel),0.01,PASS,"n_extrema=11, lsq=2.800000Hz"
+gait-v01,free_decay,damping_ratio_glute,M3,left,x,0.001,0.15,0.15000000037844793,3.78447939652915e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M3,left,y,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_glute,M3,left,y,0.001,2.7499999999999996,2.749999792796207,7.53468335804283e-08,Hz (err=rel),0.01,PASS,"n_extrema=10, lsq=2.750000Hz"
+gait-v01,free_decay,damping_ratio_glute,M3,left,y,0.001,0.15,0.14999999628489824,3.7151017540093534e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M3,left,z,0.001,0.0,8.881784197001252e-16,8.881784197001252e-16,N,1e-05,PASS,springref=+19.1730 mm
+gait-v01,free_decay,undamped_freq_glute,M3,left,z,0.001,3.6,3.599999543239651,1.2687787474972998e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.600000Hz"
+gait-v01,free_decay,damping_ratio_glute,M3,left,z,0.001,0.15,0.1500000029395024,2.939502419252449e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M3,right,x,0.001,0.0,1.3877787807814457e-17,1.3877787807814457e-17,N,1e-05,PASS,springref=+0.2536 mm
+gait-v01,free_decay,undamped_freq_glute,M3,right,x,0.001,2.8,2.799999874916826,4.467256215739164e-08,Hz (err=rel),0.01,PASS,"n_extrema=11, lsq=2.800000Hz"
+gait-v01,free_decay,damping_ratio_glute,M3,right,x,0.001,0.15,0.15000000037844793,3.78447939652915e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M3,right,y,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_glute,M3,right,y,0.001,2.7499999999999996,2.749999792796207,7.53468335804283e-08,Hz (err=rel),0.01,PASS,"n_extrema=10, lsq=2.750000Hz"
+gait-v01,free_decay,damping_ratio_glute,M3,right,y,0.001,0.15,0.14999999628489824,3.7151017540093534e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M3,right,z,0.001,0.0,8.881784197001252e-16,8.881784197001252e-16,N,1e-05,PASS,springref=+19.1730 mm
+gait-v01,free_decay,undamped_freq_glute,M3,right,z,0.001,3.6,3.599999543239651,1.2687787474972998e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.600000Hz"
+gait-v01,free_decay,damping_ratio_glute,M3,right,z,0.001,0.15,0.1500000029395024,2.939502419252449e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M4,left,x,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M4,left,x,0.001,2.8,2.799999874916826,4.467256215739164e-08,Hz (err=rel),0.01,PASS,"n_extrema=11, lsq=2.800000Hz"
+gait-v01,free_decay,damping_ratio_chest,M4,left,x,0.001,0.15,0.15000000037844793,3.78447939652915e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M4,left,y,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M4,left,y,0.001,2.7499999999999996,2.749999792796207,7.53468335804283e-08,Hz (err=rel),0.01,PASS,"n_extrema=10, lsq=2.750000Hz"
+gait-v01,free_decay,damping_ratio_chest,M4,left,y,0.001,0.15,0.14999999628489824,3.7151017540093534e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M4,left,z,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=+19.1736 mm
+gait-v01,free_decay,undamped_freq_chest,M4,left,z,0.001,3.6,3.5999995432396825,1.268778659913039e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.600000Hz"
+gait-v01,free_decay,damping_ratio_chest,M4,left,z,0.001,0.15,0.1500000029395751,2.939575111104986e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M4,right,x,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M4,right,x,0.001,2.8,2.799999874916826,4.467256215739164e-08,Hz (err=rel),0.01,PASS,"n_extrema=11, lsq=2.800000Hz"
+gait-v01,free_decay,damping_ratio_chest,M4,right,x,0.001,0.15,0.15000000037844793,3.78447939652915e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M4,right,y,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M4,right,y,0.001,2.7499999999999996,2.749999792796207,7.53468335804283e-08,Hz (err=rel),0.01,PASS,"n_extrema=10, lsq=2.750000Hz"
+gait-v01,free_decay,damping_ratio_chest,M4,right,y,0.001,0.15,0.14999999628489824,3.7151017540093534e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M4,right,z,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=+19.1736 mm
+gait-v01,free_decay,undamped_freq_chest,M4,right,z,0.001,3.6,3.5999995432396825,1.268778659913039e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.600000Hz"
+gait-v01,free_decay,damping_ratio_chest,M4,right,z,0.001,0.15,0.1500000029395751,2.939575111104986e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M4,left,x,0.001,0.0,1.3877787807814457e-17,1.3877787807814457e-17,N,1e-05,PASS,springref=+0.2536 mm
+gait-v01,free_decay,undamped_freq_glute,M4,left,x,0.001,2.8,2.799999874916826,4.467256215739164e-08,Hz (err=rel),0.01,PASS,"n_extrema=11, lsq=2.800000Hz"
+gait-v01,free_decay,damping_ratio_glute,M4,left,x,0.001,0.15,0.15000000037844793,3.78447939652915e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M4,left,y,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_glute,M4,left,y,0.001,2.7499999999999996,2.749999792796207,7.53468335804283e-08,Hz (err=rel),0.01,PASS,"n_extrema=10, lsq=2.750000Hz"
+gait-v01,free_decay,damping_ratio_glute,M4,left,y,0.001,0.15,0.14999999628489824,3.7151017540093534e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M4,left,z,0.001,0.0,8.881784197001252e-16,8.881784197001252e-16,N,1e-05,PASS,springref=+19.1730 mm
+gait-v01,free_decay,undamped_freq_glute,M4,left,z,0.001,3.6,3.599999543239651,1.2687787474972998e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.600000Hz"
+gait-v01,free_decay,damping_ratio_glute,M4,left,z,0.001,0.15,0.1500000029395024,2.939502419252449e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M4,right,x,0.001,0.0,1.3877787807814457e-17,1.3877787807814457e-17,N,1e-05,PASS,springref=+0.2536 mm
+gait-v01,free_decay,undamped_freq_glute,M4,right,x,0.001,2.8,2.799999874916826,4.467256215739164e-08,Hz (err=rel),0.01,PASS,"n_extrema=11, lsq=2.800000Hz"
+gait-v01,free_decay,damping_ratio_glute,M4,right,x,0.001,0.15,0.15000000037844793,3.78447939652915e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M4,right,y,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_glute,M4,right,y,0.001,2.7499999999999996,2.749999792796207,7.53468335804283e-08,Hz (err=rel),0.01,PASS,"n_extrema=10, lsq=2.750000Hz"
+gait-v01,free_decay,damping_ratio_glute,M4,right,y,0.001,0.15,0.14999999628489824,3.7151017540093534e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M4,right,z,0.001,0.0,8.881784197001252e-16,8.881784197001252e-16,N,1e-05,PASS,springref=+19.1730 mm
+gait-v01,free_decay,undamped_freq_glute,M4,right,z,0.001,3.6,3.599999543239651,1.2687787474972998e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.600000Hz"
+gait-v01,free_decay,damping_ratio_glute,M4,right,z,0.001,0.15,0.1500000029395024,2.939502419252449e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M5,left,x,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M5,left,x,0.001,3.959797974644666,3.959797680466902,7.42911041952544e-08,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.959798Hz"
+gait-v01,free_decay,damping_ratio_chest,M5,left,x,0.001,0.15,0.1499999980245323,1.975467706083478e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M5,left,y,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M5,left,y,0.001,3.8890872965260113,3.8890893939418265,5.393079803385626e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.889087Hz"
+gait-v01,free_decay,damping_ratio_chest,M5,left,y,0.001,0.15,0.1499999973738044,2.6261955943240878e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M5,left,z,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=+9.5868 mm
+gait-v01,free_decay,undamped_freq_chest,M5,left,z,0.001,5.091168824543142,5.091168775363434,9.659807011049343e-09,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=5.091169Hz"
+gait-v01,free_decay,damping_ratio_chest,M5,left,z,0.001,0.15,0.14999999863603994,1.3639600560111376e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M5,right,x,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M5,right,x,0.001,3.959797974644666,3.959797680466902,7.42911041952544e-08,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.959798Hz"
+gait-v01,free_decay,damping_ratio_chest,M5,right,x,0.001,0.15,0.1499999980245323,1.975467706083478e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M5,right,y,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M5,right,y,0.001,3.8890872965260113,3.8890893939418265,5.393079803385626e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.889087Hz"
+gait-v01,free_decay,damping_ratio_chest,M5,right,y,0.001,0.15,0.1499999973738044,2.6261955943240878e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M5,right,z,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=+9.5868 mm
+gait-v01,free_decay,undamped_freq_chest,M5,right,z,0.001,5.091168824543142,5.091168775363434,9.659807011049343e-09,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=5.091169Hz"
+gait-v01,free_decay,damping_ratio_chest,M5,right,z,0.001,0.15,0.14999999863603994,1.3639600560111376e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M5,left,x,0.001,0.0,1.3877787807814457e-17,1.3877787807814457e-17,N,1e-05,PASS,springref=+0.1268 mm
+gait-v01,free_decay,undamped_freq_glute,M5,left,x,0.001,3.959797974644666,3.959797680466902,7.42911041952544e-08,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.959798Hz"
+gait-v01,free_decay,damping_ratio_glute,M5,left,x,0.001,0.15,0.14999999802453262,1.9754673730165706e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M5,left,y,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_glute,M5,left,y,0.001,3.8890872965260113,3.8890893939418265,5.393079803385626e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.889087Hz"
+gait-v01,free_decay,damping_ratio_glute,M5,left,y,0.001,0.15,0.1499999973738044,2.6261955943240878e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M5,left,z,0.001,0.0,8.881784197001252e-16,8.881784197001252e-16,N,1e-05,PASS,springref=+9.5865 mm
+gait-v01,free_decay,undamped_freq_glute,M5,left,z,0.001,5.091168824543142,5.091168775363408,9.659812070236154e-09,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=5.091169Hz"
+gait-v01,free_decay,damping_ratio_glute,M5,left,z,0.001,0.15,0.14999999863599975,1.364000246084629e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M5,right,x,0.001,0.0,1.3877787807814457e-17,1.3877787807814457e-17,N,1e-05,PASS,springref=+0.1268 mm
+gait-v01,free_decay,undamped_freq_glute,M5,right,x,0.001,3.959797974644666,3.959797680466902,7.42911041952544e-08,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.959798Hz"
+gait-v01,free_decay,damping_ratio_glute,M5,right,x,0.001,0.15,0.14999999802453262,1.9754673730165706e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M5,right,y,0.001,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_glute,M5,right,y,0.001,3.8890872965260113,3.8890893939418265,5.393079803385626e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.889087Hz"
+gait-v01,free_decay,damping_ratio_glute,M5,right,y,0.001,0.15,0.1499999973738044,2.6261955943240878e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M5,right,z,0.001,0.0,8.881784197001252e-16,8.881784197001252e-16,N,1e-05,PASS,springref=+9.5865 mm
+gait-v01,free_decay,undamped_freq_glute,M5,right,z,0.001,5.091168824543142,5.091168775363408,9.659812070236154e-09,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=5.091169Hz"
+gait-v01,free_decay,damping_ratio_glute,M5,right,z,0.001,0.15,0.14999999863599975,1.364000246084629e-09,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M2,left,x,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M2,left,x,0.0005,2.8,2.8000000235109437,8.396765663728648e-09,Hz (err=rel),0.01,PASS,"n_extrema=11, lsq=2.800000Hz"
+gait-v01,free_decay,damping_ratio_chest,M2,left,x,0.0005,0.15,0.15000000024597876,2.459787651343248e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M2,left,y,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M2,left,y,0.0005,2.7499999999999996,2.7499999491657823,1.8485169920009786e-08,Hz (err=rel),0.01,PASS,"n_extrema=10, lsq=2.750000Hz"
+gait-v01,free_decay,damping_ratio_chest,M2,left,y,0.0005,0.15,0.1499999997746797,2.2532029020361222e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M2,left,z,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=+19.1736 mm
+gait-v01,free_decay,undamped_freq_chest,M2,left,z,0.0005,3.6,3.600000395863231,1.0996200863447017e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.600000Hz"
+gait-v01,free_decay,damping_ratio_chest,M2,left,z,0.0005,0.15,0.1499999993585845,6.414155040435077e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M2,right,x,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M2,right,x,0.0005,2.8,2.8000000235109437,8.396765663728648e-09,Hz (err=rel),0.01,PASS,"n_extrema=11, lsq=2.800000Hz"
+gait-v01,free_decay,damping_ratio_chest,M2,right,x,0.0005,0.15,0.15000000024597876,2.459787651343248e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M2,right,y,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M2,right,y,0.0005,2.7499999999999996,2.7499999491657823,1.8485169920009786e-08,Hz (err=rel),0.01,PASS,"n_extrema=10, lsq=2.750000Hz"
+gait-v01,free_decay,damping_ratio_chest,M2,right,y,0.0005,0.15,0.1499999997746797,2.2532029020361222e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M2,right,z,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=+19.1736 mm
+gait-v01,free_decay,undamped_freq_chest,M2,right,z,0.0005,3.6,3.600000395863231,1.0996200863447017e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.600000Hz"
+gait-v01,free_decay,damping_ratio_chest,M2,right,z,0.0005,0.15,0.1499999993585845,6.414155040435077e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M3,left,x,0.0005,0.0,1.387778780781446e-17,1.387778780781446e-17,N,1e-05,PASS,springref=+0.2536 mm
+gait-v01,free_decay,undamped_freq_glute,M3,left,x,0.0005,2.8,2.800000023510943,8.39676534652207e-09,Hz (err=rel),0.01,PASS,"n_extrema=11, lsq=2.800000Hz"
+gait-v01,free_decay,damping_ratio_glute,M3,left,x,0.0005,0.15,0.15000000024597857,2.459785708452955e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M3,left,y,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_glute,M3,left,y,0.0005,2.7499999999999996,2.7499999491657823,1.8485169920009786e-08,Hz (err=rel),0.01,PASS,"n_extrema=10, lsq=2.750000Hz"
+gait-v01,free_decay,damping_ratio_glute,M3,left,y,0.0005,0.15,0.1499999997746797,2.2532029020361222e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M3,left,z,0.0005,0.0,8.881784197001252e-16,8.881784197001252e-16,N,1e-05,PASS,springref=+19.1730 mm
+gait-v01,free_decay,undamped_freq_glute,M3,left,z,0.0005,3.6,3.600000395863199,1.0996199975268597e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.600000Hz"
+gait-v01,free_decay,damping_ratio_glute,M3,left,z,0.0005,0.15,0.1499999993585161,6.414838937818246e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M3,right,x,0.0005,0.0,1.3877787807814457e-17,1.3877787807814457e-17,N,1e-05,PASS,springref=+0.2536 mm
+gait-v01,free_decay,undamped_freq_glute,M3,right,x,0.0005,2.8,2.800000023510943,8.39676534652207e-09,Hz (err=rel),0.01,PASS,"n_extrema=11, lsq=2.800000Hz"
+gait-v01,free_decay,damping_ratio_glute,M3,right,x,0.0005,0.15,0.15000000024597857,2.459785708452955e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M3,right,y,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_glute,M3,right,y,0.0005,2.7499999999999996,2.7499999491657823,1.8485169920009786e-08,Hz (err=rel),0.01,PASS,"n_extrema=10, lsq=2.750000Hz"
+gait-v01,free_decay,damping_ratio_glute,M3,right,y,0.0005,0.15,0.1499999997746797,2.2532029020361222e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M3,right,z,0.0005,0.0,8.881784197001252e-16,8.881784197001252e-16,N,1e-05,PASS,springref=+19.1730 mm
+gait-v01,free_decay,undamped_freq_glute,M3,right,z,0.0005,3.6,3.600000395863199,1.0996199975268597e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.600000Hz"
+gait-v01,free_decay,damping_ratio_glute,M3,right,z,0.0005,0.15,0.1499999993585161,6.414838937818246e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M4,left,x,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M4,left,x,0.0005,2.8,2.8000000235109437,8.396765663728648e-09,Hz (err=rel),0.01,PASS,"n_extrema=11, lsq=2.800000Hz"
+gait-v01,free_decay,damping_ratio_chest,M4,left,x,0.0005,0.15,0.15000000024597876,2.459787651343248e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M4,left,y,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M4,left,y,0.0005,2.7499999999999996,2.7499999491657823,1.8485169920009786e-08,Hz (err=rel),0.01,PASS,"n_extrema=10, lsq=2.750000Hz"
+gait-v01,free_decay,damping_ratio_chest,M4,left,y,0.0005,0.15,0.1499999997746797,2.2532029020361222e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M4,left,z,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=+19.1736 mm
+gait-v01,free_decay,undamped_freq_chest,M4,left,z,0.0005,3.6,3.600000395863231,1.0996200863447017e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.600000Hz"
+gait-v01,free_decay,damping_ratio_chest,M4,left,z,0.0005,0.15,0.1499999993585845,6.414155040435077e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M4,right,x,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M4,right,x,0.0005,2.8,2.8000000235109437,8.396765663728648e-09,Hz (err=rel),0.01,PASS,"n_extrema=11, lsq=2.800000Hz"
+gait-v01,free_decay,damping_ratio_chest,M4,right,x,0.0005,0.15,0.15000000024597876,2.459787651343248e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M4,right,y,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M4,right,y,0.0005,2.7499999999999996,2.7499999491657823,1.8485169920009786e-08,Hz (err=rel),0.01,PASS,"n_extrema=10, lsq=2.750000Hz"
+gait-v01,free_decay,damping_ratio_chest,M4,right,y,0.0005,0.15,0.1499999997746797,2.2532029020361222e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M4,right,z,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=+19.1736 mm
+gait-v01,free_decay,undamped_freq_chest,M4,right,z,0.0005,3.6,3.600000395863231,1.0996200863447017e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.600000Hz"
+gait-v01,free_decay,damping_ratio_chest,M4,right,z,0.0005,0.15,0.1499999993585845,6.414155040435077e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M4,left,x,0.0005,0.0,1.3877787807814457e-17,1.3877787807814457e-17,N,1e-05,PASS,springref=+0.2536 mm
+gait-v01,free_decay,undamped_freq_glute,M4,left,x,0.0005,2.8,2.800000023510943,8.39676534652207e-09,Hz (err=rel),0.01,PASS,"n_extrema=11, lsq=2.800000Hz"
+gait-v01,free_decay,damping_ratio_glute,M4,left,x,0.0005,0.15,0.15000000024597857,2.459785708452955e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M4,left,y,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_glute,M4,left,y,0.0005,2.7499999999999996,2.7499999491657823,1.8485169920009786e-08,Hz (err=rel),0.01,PASS,"n_extrema=10, lsq=2.750000Hz"
+gait-v01,free_decay,damping_ratio_glute,M4,left,y,0.0005,0.15,0.1499999997746797,2.2532029020361222e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M4,left,z,0.0005,0.0,8.881784197001252e-16,8.881784197001252e-16,N,1e-05,PASS,springref=+19.1730 mm
+gait-v01,free_decay,undamped_freq_glute,M4,left,z,0.0005,3.6,3.600000395863199,1.0996199975268597e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.600000Hz"
+gait-v01,free_decay,damping_ratio_glute,M4,left,z,0.0005,0.15,0.1499999993585161,6.414838937818246e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M4,right,x,0.0005,0.0,1.3877787807814457e-17,1.3877787807814457e-17,N,1e-05,PASS,springref=+0.2536 mm
+gait-v01,free_decay,undamped_freq_glute,M4,right,x,0.0005,2.8,2.800000023510943,8.39676534652207e-09,Hz (err=rel),0.01,PASS,"n_extrema=11, lsq=2.800000Hz"
+gait-v01,free_decay,damping_ratio_glute,M4,right,x,0.0005,0.15,0.15000000024597857,2.459785708452955e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M4,right,y,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_glute,M4,right,y,0.0005,2.7499999999999996,2.7499999491657823,1.8485169920009786e-08,Hz (err=rel),0.01,PASS,"n_extrema=10, lsq=2.750000Hz"
+gait-v01,free_decay,damping_ratio_glute,M4,right,y,0.0005,0.15,0.1499999997746797,2.2532029020361222e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M4,right,z,0.0005,0.0,8.881784197001252e-16,8.881784197001252e-16,N,1e-05,PASS,springref=+19.1730 mm
+gait-v01,free_decay,undamped_freq_glute,M4,right,z,0.0005,3.6,3.600000395863199,1.0996199975268597e-07,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.600000Hz"
+gait-v01,free_decay,damping_ratio_glute,M4,right,z,0.0005,0.15,0.1499999993585161,6.414838937818246e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M5,left,x,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M5,left,x,0.0005,3.959797974644666,3.9597979042933154,1.7766398935851147e-08,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.959798Hz"
+gait-v01,free_decay,damping_ratio_chest,M5,left,x,0.0005,0.15,0.15000000031462102,3.1462102367818545e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M5,left,y,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M5,left,y,0.0005,3.8890872965260113,3.8890872114518857,2.1875087658240358e-08,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.889087Hz"
+gait-v01,free_decay,damping_ratio_chest,M5,left,y,0.0005,0.15,0.15000000076450168,7.645016841806296e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M5,left,z,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=+9.5868 mm
+gait-v01,free_decay,undamped_freq_chest,M5,left,z,0.0005,5.091168824543142,5.091168821845725,5.298226409960287e-10,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=5.091169Hz"
+gait-v01,free_decay,damping_ratio_chest,M5,left,z,0.0005,0.15,0.14999999930864075,6.913592476287533e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M5,right,x,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M5,right,x,0.0005,3.959797974644666,3.9597979042933154,1.7766398935851147e-08,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.959798Hz"
+gait-v01,free_decay,damping_ratio_chest,M5,right,x,0.0005,0.15,0.15000000031462102,3.1462102367818545e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M5,right,y,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_chest,M5,right,y,0.0005,3.8890872965260113,3.8890872114518857,2.1875087658240358e-08,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.889087Hz"
+gait-v01,free_decay,damping_ratio_chest,M5,right,y,0.0005,0.15,0.15000000076450168,7.645016841806296e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_chest,M5,right,z,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=+9.5868 mm
+gait-v01,free_decay,undamped_freq_chest,M5,right,z,0.0005,5.091168824543142,5.091168821845725,5.298226409960287e-10,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=5.091169Hz"
+gait-v01,free_decay,damping_ratio_chest,M5,right,z,0.0005,0.15,0.14999999930864075,6.913592476287533e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M5,left,x,0.0005,0.0,1.3877787807814457e-17,1.3877787807814457e-17,N,1e-05,PASS,springref=+0.1268 mm
+gait-v01,free_decay,undamped_freq_glute,M5,left,x,0.0005,3.959797974644666,3.9597979042933167,1.7766398599402765e-08,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.959798Hz"
+gait-v01,free_decay,damping_ratio_glute,M5,left,x,0.0005,0.15,0.15000000031462118,3.1462119021163915e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M5,left,y,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_glute,M5,left,y,0.0005,3.8890872965260113,3.8890872114518857,2.1875087658240358e-08,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.889087Hz"
+gait-v01,free_decay,damping_ratio_glute,M5,left,y,0.0005,0.15,0.15000000076450168,7.645016841806296e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M5,left,z,0.0005,0.0,8.881784197001252e-16,8.881784197001252e-16,N,1e-05,PASS,springref=+9.5865 mm
+gait-v01,free_decay,undamped_freq_glute,M5,left,z,0.0005,5.091168824543142,5.091168821845689,5.298297936394515e-10,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=5.091169Hz"
+gait-v01,free_decay,damping_ratio_glute,M5,left,z,0.0005,0.15,0.14999999930859903,6.914009642589036e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M5,right,x,0.0005,0.0,1.3877787807814457e-17,1.3877787807814457e-17,N,1e-05,PASS,springref=+0.1268 mm
+gait-v01,free_decay,undamped_freq_glute,M5,right,x,0.0005,3.959797974644666,3.9597979042933167,1.7766398599402765e-08,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.959798Hz"
+gait-v01,free_decay,damping_ratio_glute,M5,right,x,0.0005,0.15,0.15000000031462118,3.1462119021163915e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M5,right,y,0.0005,0.0,0.0,0.0,N,1e-05,PASS,springref=-0.0000 mm
+gait-v01,free_decay,undamped_freq_glute,M5,right,y,0.0005,3.8890872965260113,3.8890872114518857,2.1875087658240358e-08,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=3.889087Hz"
+gait-v01,free_decay,damping_ratio_glute,M5,right,y,0.0005,0.15,0.15000000076450168,7.645016841806296e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,preload,upright_residual_glute,M5,right,z,0.0005,0.0,8.881784197001252e-16,8.881784197001252e-16,N,1e-05,PASS,springref=+9.5865 mm
+gait-v01,free_decay,undamped_freq_glute,M5,right,z,0.0005,5.091168824543142,5.091168821845689,5.298297936394515e-10,Hz (err=rel),0.01,PASS,"n_extrema=14, lsq=5.091169Hz"
+gait-v01,free_decay,damping_ratio_glute,M5,right,z,0.0005,0.15,0.14999999930859903,6.914009642589036e-10,ratio (err=abs),0.01,PASS,lsq=0.150000
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M2,left,x,0.0005,2.8000000235109437,2.799999874916826,5.306932737550958e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M2,left,y,0.0005,2.7499999491657823,2.749999792796207,5.6861664711516055e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M2,left,z,0.0005,3.600000395863231,3.5999995432396825,2.368398485823886e-07,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M2,right,x,0.0005,2.8000000235109437,2.799999874916826,5.306932737550958e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M2,right,y,0.0005,2.7499999491657823,2.749999792796207,5.6861664711516055e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M2,right,z,0.0005,3.600000395863231,3.5999995432396825,2.368398485823886e-07,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M3,left,x,0.0005,2.800000023510943,2.799999874916826,5.3069327058303023e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M3,left,y,0.0005,2.7499999491657823,2.749999792796207,5.6861664711516055e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M3,left,z,0.0005,3.600000395863199,3.599999543239651,2.368398484590326e-07,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M3,right,x,0.0005,2.800000023510943,2.799999874916826,5.3069327058303023e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M3,right,y,0.0005,2.7499999491657823,2.749999792796207,5.6861664711516055e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M3,right,z,0.0005,3.600000395863199,3.599999543239651,2.368398484590326e-07,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M4,left,x,0.0005,2.8000000235109437,2.799999874916826,5.306932737550958e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M4,left,y,0.0005,2.7499999491657823,2.749999792796207,5.6861664711516055e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M4,left,z,0.0005,3.600000395863231,3.5999995432396825,2.368398485823886e-07,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M4,right,x,0.0005,2.8000000235109437,2.799999874916826,5.306932737550958e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M4,right,y,0.0005,2.7499999491657823,2.749999792796207,5.6861664711516055e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M4,right,z,0.0005,3.600000395863231,3.5999995432396825,2.368398485823886e-07,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M4,left,x,0.0005,2.800000023510943,2.799999874916826,5.3069327058303023e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M4,left,y,0.0005,2.7499999491657823,2.749999792796207,5.6861664711516055e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M4,left,z,0.0005,3.600000395863199,3.599999543239651,2.368398484590326e-07,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M4,right,x,0.0005,2.800000023510943,2.799999874916826,5.3069327058303023e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M4,right,y,0.0005,2.7499999491657823,2.749999792796207,5.6861664711516055e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M4,right,z,0.0005,3.600000395863199,3.599999543239651,2.368398484590326e-07,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M5,left,x,0.0005,3.9597979042933154,3.959797680466902,5.652470626364373e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M5,left,y,0.0005,3.8890872114518857,3.8890893939418265,5.61183080272732e-07,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M5,left,z,0.0005,5.091168821845725,5.091168775363434,9.129984374890586e-09,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M5,right,x,0.0005,3.9597979042933154,3.959797680466902,5.652470626364373e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M5,right,y,0.0005,3.8890872114518857,3.8890893939418265,5.61183080272732e-07,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_chest,M5,right,z,0.0005,5.091168821845725,5.091168775363434,9.129984374890586e-09,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M5,left,x,0.0005,3.9597979042933167,3.959797680466902,5.65247066000921e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M5,left,y,0.0005,3.8890872114518857,3.8890893939418265,5.61183080272732e-07,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M5,left,z,0.0005,5.091168821845689,5.091168775363408,9.12998228143404e-09,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M5,right,x,0.0005,3.9597979042933167,3.959797680466902,5.65247066000921e-08,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M5,right,y,0.0005,3.8890872114518857,3.8890893939418265,5.61183080272732e-07,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,timestep_sensitivity,freq_diff_1ms_vs_0p5ms_glute,M5,right,z,0.0005,5.091168821845689,5.091168775363408,9.12998228143404e-09,rel_diff,0.005,PASS,both_dt_pass=True
+gait-v01,reaction,parent_counter_response_chest,M2,left,x,0.001,>0 (opposite to load),0.11306535105344925,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.309m/s^2, max_parent_com_speed=0.00397m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M2,left,x,0.001,0.0,2.7481708773394426e-11,2.7481708773394426e-11,kg*m/s,1e-05,PASS,"com_drift_1s=6.01e-13m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M2,left,y,0.001,>0 (opposite to load),0.11171123882519372,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.257m/s^2, max_parent_com_speed=0.00380m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M2,left,y,0.001,0.0,1.5049609552674842e-11,1.5049609552674842e-11,kg*m/s,1e-05,PASS,"com_drift_1s=3.15e-13m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M2,left,z,0.001,>0 (opposite to load),0.06478629948456517,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-5.336m/s^2, max_parent_com_speed=0.00286m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M2,left,z,0.001,0.0,1.3189700392113407e-10,1.3189700392113407e-10,kg*m/s,1e-05,PASS,"com_drift_1s=2.98e-12m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M2,right,x,0.001,>0 (opposite to load),0.1130385245391674,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.307m/s^2, max_parent_com_speed=0.00396m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M2,right,x,0.001,0.0,3.3124434050981233e-11,3.3124434050981233e-11,kg*m/s,1e-05,PASS,"com_drift_1s=7.17e-13m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_chest,M2,right,y,0.001,>0 (opposite to load),0.11171123882519372,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.257m/s^2, max_parent_com_speed=0.00380m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M2,right,y,0.001,0.0,1.5050347602584267e-11,1.5050347602584267e-11,kg*m/s,1e-05,PASS,"com_drift_1s=3.15e-13m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_chest,M2,right,z,0.001,>0 (opposite to load),0.06478510101042005,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-5.337m/s^2, max_parent_com_speed=0.00286m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M2,right,z,0.001,0.0,1.426034167576382e-10,1.426034167576382e-10,kg*m/s,1e-05,PASS,"com_drift_1s=3.16e-12m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_glute,M3,left,x,0.001,>0 (opposite to load),0.12561553258827182,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.332m/s^2, max_parent_com_speed=0.00312m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M3,left,x,0.001,0.0,2.5263465013429492e-11,2.5263465013429492e-11,kg*m/s,1e-05,PASS,"com_drift_1s=4.94e-13m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M3,left,y,0.001,>0 (opposite to load),0.10750704474082112,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.182m/s^2, max_parent_com_speed=0.00372m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M3,left,y,0.001,0.0,4.981228824807812e-11,4.981228824807812e-11,kg*m/s,1e-05,PASS,"com_drift_1s=1.04e-12m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M3,left,z,0.001,>0 (opposite to load),0.07652571311564164,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-5.326m/s^2, max_parent_com_speed=0.00231m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M3,left,z,0.001,0.0,7.16943199719217e-11,7.16943199719217e-11,kg*m/s,1e-05,PASS,"com_drift_1s=1.58e-12m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M3,right,x,0.001,>0 (opposite to load),0.126218600208171,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.316m/s^2, max_parent_com_speed=0.00309m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M3,right,x,0.001,0.0,3.444258457388359e-11,3.444258457388359e-11,kg*m/s,1e-05,PASS,"com_drift_1s=5.67e-13m, load_body_id=11"
+gait-v01,reaction,parent_counter_response_glute,M3,right,y,0.001,>0 (opposite to load),0.1075070447408212,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.182m/s^2, max_parent_com_speed=0.00372m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M3,right,y,0.001,0.0,4.981378238217025e-11,4.981378238217025e-11,kg*m/s,1e-05,PASS,"com_drift_1s=1.04e-12m, load_body_id=11"
+gait-v01,reaction,parent_counter_response_glute,M3,right,z,0.001,>0 (opposite to load),0.07652411489170186,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-5.326m/s^2, max_parent_com_speed=0.00231m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M3,right,z,0.001,0.0,6.140020912919667e-11,6.140020912919667e-11,kg*m/s,1e-05,PASS,"com_drift_1s=1.38e-12m, load_body_id=11"
+gait-v01,reaction,parent_counter_response_chest,M4,left,x,0.001,>0 (opposite to load),0.11395758246923061,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.310m/s^2, max_parent_com_speed=0.00398m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M4,left,x,0.001,0.0,3.18647557736841e-11,3.18647557736841e-11,kg*m/s,1e-05,PASS,"com_drift_1s=7.00e-13m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M4,left,y,0.001,>0 (opposite to load),0.11188375109963178,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.257m/s^2, max_parent_com_speed=0.00380m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M4,left,y,0.001,0.0,1.5809702068618232e-11,1.5809702068618232e-11,kg*m/s,1e-05,PASS,"com_drift_1s=3.39e-13m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M4,left,z,0.001,>0 (opposite to load),0.06786315227691994,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-5.343m/s^2, max_parent_com_speed=0.00286m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M4,left,z,0.001,0.0,1.5393519159949554e-10,1.5393519159949554e-10,kg*m/s,1e-05,PASS,"com_drift_1s=3.48e-12m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M4,right,x,0.001,>0 (opposite to load),0.1139262914295665,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.308m/s^2, max_parent_com_speed=0.00398m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M4,right,x,0.001,0.0,3.733879446866983e-11,3.733879446866983e-11,kg*m/s,1e-05,PASS,"com_drift_1s=8.07e-13m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_chest,M4,right,y,0.001,>0 (opposite to load),0.11188375109963178,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.257m/s^2, max_parent_com_speed=0.00380m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M4,right,y,0.001,0.0,1.581041382280624e-11,1.581041382280624e-11,kg*m/s,1e-05,PASS,"com_drift_1s=3.39e-13m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_chest,M4,right,z,0.001,>0 (opposite to load),0.06786280358054522,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-5.344m/s^2, max_parent_com_speed=0.00286m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M4,right,z,0.001,0.0,1.6296871208064656e-10,1.6296871208064656e-10,kg*m/s,1e-05,PASS,"com_drift_1s=3.64e-12m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_glute,M4,left,x,0.001,>0 (opposite to load),0.1260550752098411,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.333m/s^2, max_parent_com_speed=0.00314m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M4,left,x,0.001,0.0,2.3304449241307144e-11,2.3304449241307144e-11,kg*m/s,1e-05,PASS,"com_drift_1s=4.95e-13m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M4,left,y,0.001,>0 (opposite to load),0.10784909464101544,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.182m/s^2, max_parent_com_speed=0.00372m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M4,left,y,0.001,0.0,4.996088354856196e-11,4.996088354856196e-11,kg*m/s,1e-05,PASS,"com_drift_1s=1.04e-12m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M4,left,z,0.001,>0 (opposite to load),0.08020819122213846,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-5.334m/s^2, max_parent_com_speed=0.00232m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M4,left,z,0.001,0.0,7.869849076964338e-11,7.869849076964338e-11,kg*m/s,1e-05,PASS,"com_drift_1s=1.77e-12m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M4,right,x,0.001,>0 (opposite to load),0.12665297539486547,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.317m/s^2, max_parent_com_speed=0.00310m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M4,right,x,0.001,0.0,3.283838603713617e-11,3.283838603713617e-11,kg*m/s,1e-05,PASS,"com_drift_1s=5.41e-13m, load_body_id=11"
+gait-v01,reaction,parent_counter_response_glute,M4,right,y,0.001,>0 (opposite to load),0.10784909464101548,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.182m/s^2, max_parent_com_speed=0.00372m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M4,right,y,0.001,0.0,4.99623663270071e-11,4.99623663270071e-11,kg*m/s,1e-05,PASS,"com_drift_1s=1.04e-12m, load_body_id=11"
+gait-v01,reaction,parent_counter_response_glute,M4,right,z,0.001,>0 (opposite to load),0.0802062007735938,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-5.333m/s^2, max_parent_com_speed=0.00232m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M4,right,z,0.001,0.0,6.702727181113262e-11,6.702727181113262e-11,kg*m/s,1e-05,PASS,"com_drift_1s=1.51e-12m, load_body_id=11"
+gait-v01,reaction,parent_counter_response_chest,M5,left,x,0.001,>0 (opposite to load),0.22766780482567556,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-6.619m/s^2, max_parent_com_speed=0.00582m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M5,left,x,0.001,0.0,7.926655218461671e-11,7.926655218461671e-11,kg*m/s,1e-05,PASS,"com_drift_1s=1.69e-12m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M5,left,y,0.001,>0 (opposite to load),0.22408166451456243,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-6.516m/s^2, max_parent_com_speed=0.00556m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M5,left,y,0.001,0.0,3.779839350634063e-11,3.779839350634063e-11,kg*m/s,1e-05,PASS,"com_drift_1s=8.24e-13m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M5,left,z,0.001,>0 (opposite to load),0.13520843124341989,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-10.685m/s^2, max_parent_com_speed=0.00417m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M5,left,z,0.001,0.0,3.1271064838556983e-10,3.1271064838556983e-10,kg*m/s,1e-05,PASS,"com_drift_1s=7.06e-12m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M5,right,x,0.001,>0 (opposite to load),0.22760522274634726,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-6.617m/s^2, max_parent_com_speed=0.00582m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M5,right,x,0.001,0.0,6.29263877680779e-11,6.29263877680779e-11,kg*m/s,1e-05,PASS,"com_drift_1s=1.35e-12m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_chest,M5,right,y,0.001,>0 (opposite to load),0.22408166451456243,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-6.516m/s^2, max_parent_com_speed=0.00557m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M5,right,y,0.001,0.0,3.777741329466563e-11,3.777741329466563e-11,kg*m/s,1e-05,PASS,"com_drift_1s=8.22e-13m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_chest,M5,right,z,0.001,>0 (opposite to load),0.13520773385067045,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-10.686m/s^2, max_parent_com_speed=0.00417m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M5,right,z,0.001,0.0,3.4625192252994125e-10,3.4625192252994125e-10,kg*m/s,1e-05,PASS,"com_drift_1s=7.81e-12m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_glute,M5,left,x,0.001,>0 (opposite to load),0.2420036968700609,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-6.646m/s^2, max_parent_com_speed=0.00476m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M5,left,x,0.001,0.0,7.224338086794252e-11,7.224338086794252e-11,kg*m/s,1e-05,PASS,"com_drift_1s=1.47e-12m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M5,left,y,0.001,>0 (opposite to load),0.21456505301145648,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-6.356m/s^2, max_parent_com_speed=0.00552m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M5,left,y,0.001,0.0,1.37456586011111e-10,1.37456586011111e-10,kg*m/s,1e-05,PASS,"com_drift_1s=2.74e-12m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M5,left,z,0.001,>0 (opposite to load),0.16073432280886293,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-10.671m/s^2, max_parent_com_speed=0.00335m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M5,left,z,0.001,0.0,1.199503058741937e-10,1.199503058741937e-10,kg*m/s,1e-05,PASS,"com_drift_1s=2.67e-12m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M5,right,x,0.001,>0 (opposite to load),0.2431994972401097,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-6.632m/s^2, max_parent_com_speed=0.00471m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M5,right,x,0.001,0.0,8.882699951317906e-11,8.882699951317906e-11,kg*m/s,1e-05,PASS,"com_drift_1s=1.34e-12m, load_body_id=11"
+gait-v01,reaction,parent_counter_response_glute,M5,right,y,0.001,>0 (opposite to load),0.21456505301145656,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-6.356m/s^2, max_parent_com_speed=0.00552m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M5,right,y,0.001,0.0,1.3746428172185823e-10,1.3746428172185823e-10,kg*m/s,1e-05,PASS,"com_drift_1s=2.74e-12m, load_body_id=11"
+gait-v01,reaction,parent_counter_response_glute,M5,right,z,0.001,>0 (opposite to load),0.1607303419117736,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-10.670m/s^2, max_parent_com_speed=0.00334m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M5,right,z,0.001,0.0,9.978924355441099e-11,9.978924355441099e-11,kg*m/s,1e-05,PASS,"com_drift_1s=2.22e-12m, load_body_id=11"
+gait-v01,reaction,parent_counter_response_chest,M2,left,x,0.0005,>0 (opposite to load),0.11306535105344925,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.309m/s^2, max_parent_com_speed=0.00397m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M2,left,x,0.0005,0.0,3.0317012249035567e-12,3.0317012249035567e-12,kg*m/s,1e-05,PASS,"com_drift_1s=6.67e-14m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M2,left,y,0.0005,>0 (opposite to load),0.11171123882519372,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.257m/s^2, max_parent_com_speed=0.00380m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M2,left,y,0.0005,0.0,1.835433948422748e-12,1.835433948422748e-12,kg*m/s,1e-05,PASS,"com_drift_1s=3.81e-14m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M2,left,z,0.0005,>0 (opposite to load),0.06478629948456517,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-5.336m/s^2, max_parent_com_speed=0.00286m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M2,left,z,0.0005,0.0,1.5995475110186653e-11,1.5995475110186653e-11,kg*m/s,1e-05,PASS,"com_drift_1s=3.62e-13m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M2,right,x,0.0005,>0 (opposite to load),0.1130385245391674,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.307m/s^2, max_parent_com_speed=0.00397m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M2,right,x,0.0005,0.0,4.179550774590093e-12,4.179550774590093e-12,kg*m/s,1e-05,PASS,"com_drift_1s=9.15e-14m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_chest,M2,right,y,0.0005,>0 (opposite to load),0.11171123882519372,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.257m/s^2, max_parent_com_speed=0.00380m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M2,right,y,0.0005,0.0,1.835470781409052e-12,1.835470781409052e-12,kg*m/s,1e-05,PASS,"com_drift_1s=3.88e-14m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_chest,M2,right,z,0.0005,>0 (opposite to load),0.06478510101042005,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-5.337m/s^2, max_parent_com_speed=0.00286m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M2,right,z,0.0005,0.0,1.8013227839220972e-11,1.8013227839220972e-11,kg*m/s,1e-05,PASS,"com_drift_1s=4.02e-13m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_glute,M3,left,x,0.0005,>0 (opposite to load),0.12561553258827182,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.332m/s^2, max_parent_com_speed=0.00312m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M3,left,x,0.0005,0.0,4.868488934195948e-12,4.868488934195948e-12,kg*m/s,1e-05,PASS,"com_drift_1s=9.54e-14m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M3,left,y,0.0005,>0 (opposite to load),0.10750704474082112,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.182m/s^2, max_parent_com_speed=0.00372m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M3,left,y,0.0005,0.0,6.451320712111401e-12,6.451320712111401e-12,kg*m/s,1e-05,PASS,"com_drift_1s=1.41e-13m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M3,left,z,0.0005,>0 (opposite to load),0.07652571311564164,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-5.326m/s^2, max_parent_com_speed=0.00231m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M3,left,z,0.0005,0.0,8.854659222237447e-12,8.854659222237447e-12,kg*m/s,1e-05,PASS,"com_drift_1s=1.96e-13m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M3,right,x,0.0005,>0 (opposite to load),0.126218600208171,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.316m/s^2, max_parent_com_speed=0.00309m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M3,right,x,0.0005,0.0,5.565019595235584e-12,5.565019595235584e-12,kg*m/s,1e-05,PASS,"com_drift_1s=1.08e-13m, load_body_id=11"
+gait-v01,reaction,parent_counter_response_glute,M3,right,y,0.0005,>0 (opposite to load),0.1075070447408212,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.182m/s^2, max_parent_com_speed=0.00372m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M3,right,y,0.0005,0.0,6.4514020198238754e-12,6.4514020198238754e-12,kg*m/s,1e-05,PASS,"com_drift_1s=1.41e-13m, load_body_id=11"
+gait-v01,reaction,parent_counter_response_glute,M3,right,z,0.0005,>0 (opposite to load),0.07652411489170186,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-5.326m/s^2, max_parent_com_speed=0.00231m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M3,right,z,0.0005,0.0,7.441941125867537e-12,7.441941125867537e-12,kg*m/s,1e-05,PASS,"com_drift_1s=1.66e-13m, load_body_id=11"
+gait-v01,reaction,parent_counter_response_chest,M4,left,x,0.0005,>0 (opposite to load),0.11395758246923061,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.310m/s^2, max_parent_com_speed=0.00398m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M4,left,x,0.0005,0.0,3.5746822307230776e-12,3.5746822307230776e-12,kg*m/s,1e-05,PASS,"com_drift_1s=8.00e-14m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M4,left,y,0.0005,>0 (opposite to load),0.11188375109963178,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.257m/s^2, max_parent_com_speed=0.00380m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M4,left,y,0.0005,0.0,1.9098388215966134e-12,1.9098388215966134e-12,kg*m/s,1e-05,PASS,"com_drift_1s=4.05e-14m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M4,left,z,0.0005,>0 (opposite to load),0.06786315227691994,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-5.343m/s^2, max_parent_com_speed=0.00286m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M4,left,z,0.0005,0.0,1.8839393425817556e-11,1.8839393425817556e-11,kg*m/s,1e-05,PASS,"com_drift_1s=4.26e-13m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M4,right,x,0.0005,>0 (opposite to load),0.1139262914295665,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.308m/s^2, max_parent_com_speed=0.00398m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M4,right,x,0.0005,0.0,4.720875510686309e-12,4.720875510686309e-12,kg*m/s,1e-05,PASS,"com_drift_1s=1.05e-13m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_chest,M4,right,y,0.0005,>0 (opposite to load),0.11188375109963178,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.257m/s^2, max_parent_com_speed=0.00380m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M4,right,y,0.0005,0.0,1.9098757555074912e-12,1.9098757555074912e-12,kg*m/s,1e-05,PASS,"com_drift_1s=4.11e-14m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_chest,M4,right,z,0.0005,>0 (opposite to load),0.06786280358054522,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-5.344m/s^2, max_parent_com_speed=0.00286m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M4,right,z,0.0005,0.0,2.058993538504808e-11,2.058993538504808e-11,kg*m/s,1e-05,PASS,"com_drift_1s=4.61e-13m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_glute,M4,left,x,0.0005,>0 (opposite to load),0.1260550752098411,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.333m/s^2, max_parent_com_speed=0.00314m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M4,left,x,0.0005,0.0,4.4652423658353e-12,4.4652423658353e-12,kg*m/s,1e-05,PASS,"com_drift_1s=9.01e-14m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M4,left,y,0.0005,>0 (opposite to load),0.10784909464101544,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.182m/s^2, max_parent_com_speed=0.00372m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M4,left,y,0.0005,0.0,6.4590736288885126e-12,6.4590736288885126e-12,kg*m/s,1e-05,PASS,"com_drift_1s=1.42e-13m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M4,left,z,0.0005,>0 (opposite to load),0.08020819122213846,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-5.334m/s^2, max_parent_com_speed=0.00232m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M4,left,z,0.0005,0.0,9.658431178975613e-12,9.658431178975613e-12,kg*m/s,1e-05,PASS,"com_drift_1s=2.13e-13m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M4,right,x,0.0005,>0 (opposite to load),0.12665297539486547,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.317m/s^2, max_parent_com_speed=0.00310m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M4,right,x,0.0005,0.0,5.355663807740906e-12,5.355663807740906e-12,kg*m/s,1e-05,PASS,"com_drift_1s=1.07e-13m, load_body_id=11"
+gait-v01,reaction,parent_counter_response_glute,M4,right,y,0.0005,>0 (opposite to load),0.10784909464101548,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-3.182m/s^2, max_parent_com_speed=0.00372m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M4,right,y,0.0005,0.0,6.459153537166395e-12,6.459153537166395e-12,kg*m/s,1e-05,PASS,"com_drift_1s=1.42e-13m, load_body_id=11"
+gait-v01,reaction,parent_counter_response_glute,M4,right,z,0.0005,>0 (opposite to load),0.0802062007735938,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-5.333m/s^2, max_parent_com_speed=0.00232m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M4,right,z,0.0005,0.0,8.181122551801932e-12,8.181122551801932e-12,kg*m/s,1e-05,PASS,"com_drift_1s=1.84e-13m, load_body_id=11"
+gait-v01,reaction,parent_counter_response_chest,M5,left,x,0.0005,>0 (opposite to load),0.22766780482567556,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-6.619m/s^2, max_parent_com_speed=0.00582m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M5,left,x,0.0005,0.0,8.503198549905148e-12,8.503198549905148e-12,kg*m/s,1e-05,PASS,"com_drift_1s=1.86e-13m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M5,left,y,0.0005,>0 (opposite to load),0.22408166451456243,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-6.516m/s^2, max_parent_com_speed=0.00556m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M5,left,y,0.0005,0.0,3.4859815698679915e-12,3.4859815698679915e-12,kg*m/s,1e-05,PASS,"com_drift_1s=7.77e-14m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M5,left,z,0.0005,>0 (opposite to load),0.13520843124341989,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-10.685m/s^2, max_parent_com_speed=0.00417m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M5,left,z,0.0005,0.0,3.6957223444188306e-11,3.6957223444188306e-11,kg*m/s,1e-05,PASS,"com_drift_1s=8.36e-13m, load_body_id=16"
+gait-v01,reaction,parent_counter_response_chest,M5,right,x,0.0005,>0 (opposite to load),0.22760522274634726,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-6.617m/s^2, max_parent_com_speed=0.00582m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M5,right,x,0.0005,0.0,8.245300427440357e-12,8.245300427440357e-12,kg*m/s,1e-05,PASS,"com_drift_1s=1.77e-13m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_chest,M5,right,y,0.0005,>0 (opposite to load),0.22408166451456243,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-6.516m/s^2, max_parent_com_speed=0.00557m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M5,right,y,0.0005,0.0,3.4851943089321993e-12,3.4851943089321993e-12,kg*m/s,1e-05,PASS,"com_drift_1s=7.67e-14m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_chest,M5,right,z,0.0005,>0 (opposite to load),0.13520773385067045,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-10.686m/s^2, max_parent_com_speed=0.00417m/s"
+gait-v01,reaction,momentum_drift_1s_chest,M5,right,z,0.0005,0.0,4.39742983994688e-11,4.39742983994688e-11,kg*m/s,1e-05,PASS,"com_drift_1s=9.93e-13m, load_body_id=17"
+gait-v01,reaction,parent_counter_response_glute,M5,left,x,0.0005,>0 (opposite to load),0.2420036968700609,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-6.646m/s^2, max_parent_com_speed=0.00476m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M5,left,x,0.0005,0.0,2.241309282303393e-11,2.241309282303393e-11,kg*m/s,1e-05,PASS,"com_drift_1s=3.87e-13m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M5,left,y,0.0005,>0 (opposite to load),0.21456505301145648,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-6.356m/s^2, max_parent_com_speed=0.00552m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M5,left,y,0.0005,0.0,1.7783908769369227e-11,1.7783908769369227e-11,kg*m/s,1e-05,PASS,"com_drift_1s=3.85e-13m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M5,left,z,0.0005,>0 (opposite to load),0.16073432280886293,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-10.671m/s^2, max_parent_com_speed=0.00335m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M5,left,z,0.0005,0.0,1.0454660031608633e-11,1.0454660031608633e-11,kg*m/s,1e-05,PASS,"com_drift_1s=2.32e-13m, load_body_id=10"
+gait-v01,reaction,parent_counter_response_glute,M5,right,x,0.0005,>0 (opposite to load),0.2431994972401097,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-6.632m/s^2, max_parent_com_speed=0.00471m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M5,right,x,0.0005,0.0,1.6104248044395715e-11,1.6104248044395715e-11,kg*m/s,1e-05,PASS,"com_drift_1s=3.07e-13m, load_body_id=11"
+gait-v01,reaction,parent_counter_response_glute,M5,right,y,0.0005,>0 (opposite to load),0.21456505301145656,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-6.356m/s^2, max_parent_com_speed=0.00552m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M5,right,y,0.0005,0.0,1.7784312495512785e-11,1.7784312495512785e-11,kg*m/s,1e-05,PASS,"com_drift_1s=3.85e-13m, load_body_id=11"
+gait-v01,reaction,parent_counter_response_glute,M5,right,z,0.0005,>0 (opposite to load),0.1607303419117736,0.0,m/s^2,>1e-3,PASS,"load_qacc0=-10.670m/s^2, max_parent_com_speed=0.00334m/s"
+gait-v01,reaction,momentum_drift_1s_glute,M5,right,z,0.0005,0.0,5.88426889063647e-12,5.88426889063647e-12,kg*m/s,1e-05,PASS,"com_drift_1s=1.29e-13m, load_body_id=11"
+gait-v01,contact,base_foot_floor_contact,M0,both,z,0.001,2,2,0.0,contacts,==2,PASS,"両足球(left_foot, right_foot)と床(floor)の接触成立"
+gait-v01,contact,main_zero_added_contacts_under_overlap,M0,all,all,0.001,0,0,0.0,contacts,0,PASS,主比較モデルでは強制重なり姿勢でも追加形状の接触はゼロ
+gait-v01,contact,base_foot_floor_contact,M1,both,z,0.001,2,2,0.0,contacts,==2,PASS,"両足球(left_foot, right_foot)と床(floor)の接触成立"
+gait-v01,contact,main_zero_added_contacts_under_overlap,M1,all,all,0.001,0,0,0.0,contacts,0,PASS,主比較モデルでは強制重なり姿勢でも追加形状の接触はゼロ
+gait-v01,contact,base_foot_floor_contact,M2,both,z,0.001,2,2,0.0,contacts,==2,PASS,"両足球(left_foot, right_foot)と床(floor)の接触成立"
+gait-v01,contact,main_zero_added_contacts_under_overlap,M2,all,all,0.001,0,0,0.0,contacts,0,PASS,主比較モデルでは強制重なり姿勢でも追加形状の接触はゼロ
+gait-v01,contact,base_foot_floor_contact,M3,both,z,0.001,2,2,0.0,contacts,==2,PASS,"両足球(left_foot, right_foot)と床(floor)の接触成立"
+gait-v01,contact,main_zero_added_contacts_under_overlap,M3,all,all,0.001,0,0,0.0,contacts,0,PASS,主比較モデルでは強制重なり姿勢でも追加形状の接触はゼロ
+gait-v01,contact,base_foot_floor_contact,M4,both,z,0.001,2,2,0.0,contacts,==2,PASS,"両足球(left_foot, right_foot)と床(floor)の接触成立"
+gait-v01,contact,main_zero_added_contacts_under_overlap,M4,all,all,0.001,0,0,0.0,contacts,0,PASS,主比較モデルでは強制重なり姿勢でも追加形状の接触はゼロ
+gait-v01,contact,base_foot_floor_contact,M5,both,z,0.001,2,2,0.0,contacts,==2,PASS,"両足球(left_foot, right_foot)と床(floor)の接触成立"
+gait-v01,contact,main_zero_added_contacts_under_overlap,M5,all,all,0.001,0,0,0.0,contacts,0,PASS,主比較モデルでは強制重なり姿勢でも追加形状の接触はゼロ
+gait-v01,contact,switch_chest_OFF_glute_OFF,M1,both,all,0.001,"ca=0,gt=0,leak=0","ca=0,gt=0,leak=0",0.0,contacts,exact_routing,PASS,別状態での強制重なり陽性/陰性対照および非対象ペアへの接触漏れゼロ検査
+gait-v01,contact,switch_chest_ON_glute_OFF,M1,both,all,0.001,"ca=>=2,gt=0,leak=0","ca=2,gt=0,leak=0",0.0,contacts,exact_routing,PASS,別状態での強制重なり陽性/陰性対照および非対象ペアへの接触漏れゼロ検査
+gait-v01,contact,switch_chest_OFF_glute_ON,M1,both,all,0.001,"ca=0,gt=>=2,leak=0","ca=0,gt=2,leak=0",0.0,contacts,exact_routing,PASS,別状態での強制重なり陽性/陰性対照および非対象ペアへの接触漏れゼロ検査
+gait-v01,contact,switch_chest_ON_glute_ON,M1,both,all,0.001,"ca=>=2,gt=>=2,leak=0","ca=2,gt=2,leak=0",0.0,contacts,exact_routing,PASS,別状態での強制重なり陽性/陰性対照および非対象ペアへの接触漏れゼロ検査
+gait-v01,contact,switch_chest_OFF_glute_OFF,M4,both,all,0.001,"ca=0,gt=0,leak=0","ca=0,gt=0,leak=0",0.0,contacts,exact_routing,PASS,別状態での強制重なり陽性/陰性対照および非対象ペアへの接触漏れゼロ検査
+gait-v01,contact,switch_chest_ON_glute_OFF,M4,both,all,0.001,"ca=>=2,gt=0,leak=0","ca=2,gt=0,leak=0",0.0,contacts,exact_routing,PASS,別状態での強制重なり陽性/陰性対照および非対象ペアへの接触漏れゼロ検査
+gait-v01,contact,switch_chest_OFF_glute_ON,M4,both,all,0.001,"ca=0,gt=>=2,leak=0","ca=0,gt=2,leak=0",0.0,contacts,exact_routing,PASS,別状態での強制重なり陽性/陰性対照および非対象ペアへの接触漏れゼロ検査
+gait-v01,contact,switch_chest_ON_glute_ON,M4,both,all,0.001,"ca=>=2,gt=>=2,leak=0","ca=2,gt=2,leak=0",0.0,contacts,exact_routing,PASS,別状態での強制重なり陽性/陰性対照および非対象ペアへの接触漏れゼロ検査
+gait-v01,sanity,obs_and_actuator_names_order_match,M0,all,all,0.001,"obs=45/348,act=17","obs=45/348,act=17",0.0,schema,exact,PASS,素体関節・ボディ名で統一し負荷状態を隠蔽した観測/駆動順序の完全一致
+gait-v01,sanity,zero_input_no_nan_warn_reset_and_touchdown,M0,all,all,0.001,"finite,warn=0,full_horizon,touchdown=both,added_con=0","nan=False,warn=0,steps=2000/2000,td=(True,True),add_con=0",0.0,status,all_clean,PASS,"natural_fall_t=0.6140000000000004s (pelvis_height_below_60pct), max|qvel|=9.19"
+gait-v01,sanity,zero_input_no_nan_warn_reset_and_touchdown,M0,all,all,0.0005,"finite,warn=0,full_horizon,touchdown=both,added_con=0","nan=False,warn=0,steps=4000/4000,td=(True,True),add_con=0",0.0,status,all_clean,PASS,"natural_fall_t=0.6139999999999878s (pelvis_height_below_60pct), max|qvel|=9.17"
+gait-v01,sanity,obs_and_actuator_names_order_match,M1,all,all,0.001,"obs=45/348,act=17","obs=45/348,act=17",0.0,schema,exact,PASS,素体関節・ボディ名で統一し負荷状態を隠蔽した観測/駆動順序の完全一致
+gait-v01,sanity,zero_input_no_nan_warn_reset_and_touchdown,M1,all,all,0.001,"finite,warn=0,full_horizon,touchdown=both,added_con=0","nan=False,warn=0,steps=2000/2000,td=(True,True),add_con=0",0.0,status,all_clean,PASS,"natural_fall_t=0.5910000000000004s (pelvis_height_below_60pct), max|qvel|=10.24"
+gait-v01,sanity,zero_input_no_nan_warn_reset_and_touchdown,M1,all,all,0.0005,"finite,warn=0,full_horizon,touchdown=both,added_con=0","nan=False,warn=0,steps=4000/4000,td=(True,True),add_con=0",0.0,status,all_clean,PASS,"natural_fall_t=0.5904999999999904s (pelvis_height_below_60pct), max|qvel|=10.26"
+gait-v01,sanity,obs_and_actuator_names_order_match,M2,all,all,0.001,"obs=45/348,act=17","obs=45/348,act=17",0.0,schema,exact,PASS,素体関節・ボディ名で統一し負荷状態を隠蔽した観測/駆動順序の完全一致
+gait-v01,sanity,zero_input_no_nan_warn_reset_and_touchdown,M2,all,all,0.001,"finite,warn=0,full_horizon,touchdown=both,added_con=0","nan=False,warn=0,steps=2000/2000,td=(True,True),add_con=0",0.0,status,all_clean,PASS,"natural_fall_t=0.5960000000000004s (pelvis_height_below_60pct), max|qvel|=9.71"
+gait-v01,sanity,zero_input_no_nan_warn_reset_and_touchdown,M2,all,all,0.0005,"finite,warn=0,full_horizon,touchdown=both,added_con=0","nan=False,warn=0,steps=4000/4000,td=(True,True),add_con=0",0.0,status,all_clean,PASS,"natural_fall_t=0.5959999999999898s (pelvis_height_below_60pct), max|qvel|=9.73"
+gait-v01,sanity,obs_and_actuator_names_order_match,M3,all,all,0.001,"obs=45/348,act=17","obs=45/348,act=17",0.0,schema,exact,PASS,素体関節・ボディ名で統一し負荷状態を隠蔽した観測/駆動順序の完全一致
+gait-v01,sanity,zero_input_no_nan_warn_reset_and_touchdown,M3,all,all,0.001,"finite,warn=0,full_horizon,touchdown=both,added_con=0","nan=False,warn=0,steps=2000/2000,td=(True,True),add_con=0",0.0,status,all_clean,PASS,"natural_fall_t=0.5900000000000004s (pelvis_height_below_60pct), max|qvel|=10.14"
+gait-v01,sanity,zero_input_no_nan_warn_reset_and_touchdown,M3,all,all,0.0005,"finite,warn=0,full_horizon,touchdown=both,added_con=0","nan=False,warn=0,steps=4000/4000,td=(True,True),add_con=0",0.0,status,all_clean,PASS,"natural_fall_t=0.5894999999999905s (pelvis_height_below_60pct), max|qvel|=10.17"
+gait-v01,sanity,obs_and_actuator_names_order_match,M4,all,all,0.001,"obs=45/348,act=17","obs=45/348,act=17",0.0,schema,exact,PASS,素体関節・ボディ名で統一し負荷状態を隠蔽した観測/駆動順序の完全一致
+gait-v01,sanity,zero_input_no_nan_warn_reset_and_touchdown,M4,all,all,0.001,"finite,warn=0,full_horizon,touchdown=both,added_con=0","nan=False,warn=0,steps=2000/2000,td=(True,True),add_con=0",0.0,status,all_clean,PASS,"natural_fall_t=0.5960000000000004s (pelvis_height_below_60pct), max|qvel|=9.58"
+gait-v01,sanity,zero_input_no_nan_warn_reset_and_touchdown,M4,all,all,0.0005,"finite,warn=0,full_horizon,touchdown=both,added_con=0","nan=False,warn=0,steps=4000/4000,td=(True,True),add_con=0",0.0,status,all_clean,PASS,"natural_fall_t=0.5954999999999898s (pelvis_height_below_60pct), max|qvel|=9.64"
+gait-v01,sanity,obs_and_actuator_names_order_match,M5,all,all,0.001,"obs=45/348,act=17","obs=45/348,act=17",0.0,schema,exact,PASS,素体関節・ボディ名で統一し負荷状態を隠蔽した観測/駆動順序の完全一致
+gait-v01,sanity,zero_input_no_nan_warn_reset_and_touchdown,M5,all,all,0.001,"finite,warn=0,full_horizon,touchdown=both,added_con=0","nan=False,warn=0,steps=2000/2000,td=(True,True),add_con=0",0.0,status,all_clean,PASS,"natural_fall_t=0.5980000000000004s (pelvis_height_below_60pct), max|qvel|=9.65"
+gait-v01,sanity,zero_input_no_nan_warn_reset_and_touchdown,M5,all,all,0.0005,"finite,warn=0,full_horizon,touchdown=both,added_con=0","nan=False,warn=0,steps=4000/4000,td=(True,True),add_con=0",0.0,status,all_clean,PASS,"natural_fall_t=0.5969999999999897s (pelvis_height_below_60pct), max|qvel|=9.67"

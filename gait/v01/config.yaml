@@ -1,0 +1,146 @@
+series_id: gait-v01
+spec_version: "0.1"
+seed: 20261230
+
+base_model:
+  gym_env_id: Humanoid-v5
+  xml_filename: humanoid.xml
+  expected_sha256: "85816f372c826d2094b4a598918233bd9c5843b2439119eece2733bdc2e0d073"
+  default_timestep_s: 0.001
+  coordinate_frame:
+    forward: "+x"
+    left: "+y"
+    up: "+z"
+    saved_angle_unit: "rad"
+    display_angle_unit: "deg"
+  foot_forward_local_axis: [1.0, 0.0, 0.0]
+
+loads:
+  sphere_radius_m: 0.078
+  chest:
+    parent_body: torso
+    mass_per_side_kg: 0.50
+    freq_hz:
+      x: 2.80
+      y: 2.75
+      z: 3.60
+    damping_ratio: 0.15
+    calibrated_to_human: false
+    provenance: "周波数は先行の小振幅試算を参考にした仮値"
+    sides:
+      left:
+        body_name: left_chest
+        geom_name: left_chest_geom
+        pos_local_m: [0.13, 0.105, 0.0]
+        rgba: [0.18, 0.55, 0.52, 0.72]
+      right:
+        body_name: right_chest
+        geom_name: right_chest_geom
+        pos_local_m: [0.13, -0.105, 0.0]
+        rgba: [0.18, 0.55, 0.52, 0.72]
+  glute:
+    parent_body: pelvis
+    mass_per_side_kg: 0.50
+    freq_hz:
+      x: 2.80
+      y: 2.75
+      z: 3.60
+    damping_ratio: 0.15
+    calibrated_to_human: false
+    provenance: "配線検査限定。胸部と同値にした人工対照（人体未同定）"
+    sides:
+      left:
+        body_name: left_glute
+        geom_name: left_glute_geom
+        pos_local_m: [-0.10, 0.095, 0.0]
+        rgba: [0.22, 0.35, 0.67, 0.72]
+      right:
+        body_name: right_glute
+        geom_name: right_glute_geom
+        pos_local_m: [-0.10, -0.095, 0.0]
+        rgba: [0.22, 0.35, 0.67, 0.72]
+
+conditions:
+  M0:
+    description: "素体（追加なし）"
+    chest_mode: none
+    glute_mode: none
+    stiffness_scale: 1.0
+    expected_added_dof: 0
+    expected_added_mass_kg: 0.00
+  M1:
+    description: "胸部固定・臀部固定"
+    chest_mode: fixed
+    glute_mode: fixed
+    stiffness_scale: 1.0
+    expected_added_dof: 0
+    expected_added_mass_kg: 2.00
+  M2:
+    description: "胸部可動・臀部固定"
+    chest_mode: movable
+    glute_mode: fixed
+    stiffness_scale: 1.0
+    expected_added_dof: 6
+    expected_added_mass_kg: 2.00
+  M3:
+    description: "胸部固定・臀部可動"
+    chest_mode: fixed
+    glute_mode: movable
+    stiffness_scale: 1.0
+    expected_added_dof: 6
+    expected_added_mass_kg: 2.00
+  M4:
+    description: "胸部可動・臀部可動"
+    chest_mode: movable
+    glute_mode: movable
+    stiffness_scale: 1.0
+    expected_added_dof: 12
+    expected_added_mass_kg: 2.00
+  M5:
+    description: "支持強化（M4のばね定数2倍・減衰比一定）"
+    chest_mode: movable
+    glute_mode: movable
+    stiffness_scale: 2.0
+    expected_added_dof: 12
+    expected_added_mass_kg: 2.00
+
+contacts:
+  main_chest_arm_contact: false
+  main_glute_thigh_contact: false
+  routing_mode: explicit_contact_pairs
+  arm_geoms:
+    - right_uarm1
+    - right_larm
+    - right_hand
+    - left_uarm1
+    - left_larm
+    - left_hand
+  thigh_geoms:
+    - right_thigh1
+    - left_thigh1
+
+p0_verification:
+  timesteps_s: [0.001, 0.0005]
+  free_decay:
+    initial_displacement_m: 0.001
+    duration_s: 2.0
+  reaction:
+    initial_displacement_m: 0.010
+    duration_s: 1.0
+  zero_input:
+    duration_s: 2.0
+    fall_pelvis_height_ratio: 0.60
+    fall_torso_tilt_deg: 60.0
+    touchdown_force_bw_ratio: 0.05
+    liftoff_force_bw_ratio: 0.02
+    contact_hold_s: 0.030
+  thresholds:
+    added_mass_kg: 2.00
+    mass_diff_vs_m1_kg: 1.0e-8
+    com_diff_norm_vs_m1_m: 1.0e-7
+    inertia_component_diff_vs_m1_kgm2: 1.0e-7
+    preload_residual_n: 1.0e-5
+    freq_rel_error: 0.01
+    damping_ratio_abs_error: 0.01
+    timestep_freq_rel_diff: 0.005
+    momentum_drift_1s_kgms: 1.0e-5
