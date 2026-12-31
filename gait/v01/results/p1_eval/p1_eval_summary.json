@@ -1,0 +1,366 @@
+{
+  "series_id": "gait-v01",
+  "base_id": "B0",
+  "experiment_phase": "P1_frozen_M1_controller_cross_condition_transfer",
+  "train_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "validation_seeds_used_for_selection": [
+    50,
+    51,
+    52,
+    53,
+    54
+  ],
+  "final_eval_seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109
+  ],
+  "eval_seeds_used_in_checkpoint_selection": false,
+  "selected_checkpoints": [
+    {
+      "train_seed": 0,
+      "selected_update_idx": 1221,
+      "selected_control_steps": 10002432,
+      "trained_condition": "M1"
+    },
+    {
+      "train_seed": 1,
+      "selected_update_idx": 1200,
+      "selected_control_steps": 9830400,
+      "trained_condition": "M1"
+    },
+    {
+      "train_seed": 2,
+      "selected_update_idx": 1221,
+      "selected_control_steps": 10002432,
+      "trained_condition": "M1"
+    },
+    {
+      "train_seed": 3,
+      "selected_update_idx": 1221,
+      "selected_control_steps": 10002432,
+      "trained_condition": "M1"
+    },
+    {
+      "train_seed": 4,
+      "selected_update_idx": 1221,
+      "selected_control_steps": 10002432,
+      "trained_condition": "M1"
+    }
+  ],
+  "total_closed_loop_episodes": 300,
+  "total_open_loop_runs": 30,
+  "wall_time_s": 2263.2105568080005,
+  "paired_contrasts_and_interactions": {
+    "gait_pass_rate": {
+      "M1_minus_M0_added_rigid_mass": {
+        "n_seeds": 5,
+        "mean": 0.0,
+        "sd": 0.0,
+        "per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "M2_minus_M1_chest_mobility": {
+        "n_seeds": 5,
+        "mean": 0.0,
+        "sd": 0.0,
+        "per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "M3_minus_M1_glute_mobility": {
+        "n_seeds": 5,
+        "mean": 0.0,
+        "sd": 0.0,
+        "per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "M4_minus_M1_combined_mobility": {
+        "n_seeds": 5,
+        "mean": 0.0,
+        "sd": 0.0,
+        "per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "M5_minus_M4_stiff_support": {
+        "n_seeds": 5,
+        "mean": 0.0,
+        "sd": 0.0,
+        "per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "interaction_M4_minus_M2_minus_M3_plus_M1": {
+        "n_seeds": 5,
+        "mean": 0.0,
+        "sd": 0.0,
+        "per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "survival_time_s": {
+      "M1_minus_M0": {
+        "n_seeds": 5,
+        "mean": 0.13860000000000028,
+        "sd": 0.3099190216814715,
+        "per_seed": [
+          0.6930000000000014,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "M2_minus_M1": {
+        "n_seeds": 5,
+        "mean": -0.08610000000000043,
+        "sd": 0.19252545286273287,
+        "per_seed": [
+          0.0,
+          -0.4305000000000021,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "M3_minus_M1": {
+        "n_seeds": 5,
+        "mean": -0.10139999999999993,
+        "sd": 0.22673729291847852,
+        "per_seed": [
+          0.0,
+          -0.5069999999999997,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "M4_minus_M1": {
+        "n_seeds": 5,
+        "mean": 0.0,
+        "sd": 0.0,
+        "per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "M5_minus_M4": {
+        "n_seeds": 5,
+        "mean": -0.1179000000000002,
+        "sd": 0.26363241454722564,
+        "per_seed": [
+          0.0,
+          -0.589500000000001,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "interaction_M4_minus_M2_minus_M3_plus_M1": {
+        "n_seeds": 5,
+        "mean": 0.18750000000000036,
+        "sd": 0.41926274578121137,
+        "per_seed": [
+          0.0,
+          0.9375000000000018,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "true_foot_slip_m": {
+      "M2_minus_M1": {
+        "n_seeds": 5,
+        "mean": 0.03487425292972,
+        "sd": 0.08573586822043432,
+        "per_seed": [
+          -0.009537764415509464,
+          -0.031066391751965128,
+          0.09237973103644226,
+          0.15715885900897586,
+          -0.03456316922934355
+        ]
+      },
+      "M3_minus_M1": {
+        "n_seeds": 5,
+        "mean": 0.04230199232983358,
+        "sd": 0.10994080468577544,
+        "per_seed": [
+          -0.02396677674879444,
+          -0.01995380976924488,
+          0.06530656917894717,
+          0.22541562836176432,
+          -0.035291649373504264
+        ]
+      },
+      "M4_minus_M1": {
+        "n_seeds": 5,
+        "mean": 0.10661109359428178,
+        "sd": 0.13800033074711698,
+        "per_seed": [
+          -0.0074639016559246985,
+          0.04797423053878447,
+          0.20548592980091573,
+          0.297189607155552,
+          -0.010130397867918584
+        ]
+      },
+      "M5_minus_M4": {
+        "n_seeds": 5,
+        "mean": -0.04926472221630671,
+        "sd": 0.05559803724094851,
+        "per_seed": [
+          0.031303039370718655,
+          -0.09728340283873282,
+          -0.1041572611508319,
+          -0.025747889007077696,
+          -0.05043809745560979
+        ]
+      },
+      "interaction_M4_minus_M2_minus_M3_plus_M1": {
+        "n_seeds": 5,
+        "mean": 0.029434848334728203,
+        "sd": 0.0694412517752279,
+        "per_seed": [
+          0.026040639508379204,
+          0.09899443205999447,
+          0.047799629585526304,
+          -0.0853848802151882,
+          0.05972442073492923
+        ]
+      }
+    },
+    "cost_of_transport_mech": {
+      "M2_minus_M1": {
+        "n_seeds": 5,
+        "mean": 0.06197258523955682,
+        "sd": 0.14573332246966347,
+        "per_seed": [
+          -0.07141178192974884,
+          0.30237027407763595,
+          -0.01699682674971914,
+          0.01093057878346304,
+          0.0849706820161531
+        ]
+      },
+      "M3_minus_M1": {
+        "n_seeds": 5,
+        "mean": 0.17174814304490624,
+        "sd": 0.37225688687447095,
+        "per_seed": [
+          -0.02172660390816361,
+          0.831790949715403,
+          -0.05198875449854068,
+          0.07922969825305515,
+          0.02143542566277734
+        ]
+      },
+      "M4_minus_M1": {
+        "n_seeds": 5,
+        "mean": 0.07563589916297601,
+        "sd": 0.15566586595454898,
+        "per_seed": [
+          -0.058938778174935536,
+          0.33319451520751553,
+          -0.03537731700067592,
+          0.0761727902646614,
+          0.06312828551831462
+        ]
+      },
+      "M5_minus_M4": {
+        "n_seeds": 5,
+        "mean": -0.03827267594009047,
+        "sd": 0.12134862079462105,
+        "per_seed": [
+          0.036322194442595546,
+          -0.24073282646539074,
+          0.020060870064333436,
+          0.05362160009209305,
+          -0.060635217834083655
+        ]
+      }
+    },
+    "step_width_gait_m_interaction": {
+      "estimable": false,
+      "n_all4_passing_episode_quads": 0,
+      "n_contributing_train_seeds": 0,
+      "interaction_M4_minus_M2_minus_M3_plus_M1_mean_m": NaN,
+      "reason": "Zero paired episodes passed gait establishment simultaneously across all 4 conditions {M1, M2, M3, M4} (SPEC §4: unestimable)."
+    },
+    "openloop_synchronized_pelvis_interaction": {
+      "mean_common_4cond_prefall_duration_s": 1.5684,
+      "n_zero_padded_seeds": 0,
+      "sync_rms_norm_mm_mean": 48.41175523130366,
+      "sync_rms_norm_mm_sd": 18.471445440663608,
+      "sync_peak_norm_mm_mean": 152.15885291102967,
+      "sync_end_common_norm_mm_mean": 149.7043973509486
+    }
+  },
+  "representative_videos": [
+    {
+      "train_seed": 0,
+      "condition_id": "M1",
+      "n_frames": 346,
+      "fps": 33,
+      "survival_time_s": 10.004999999999999,
+      "forward_distance_m": 9.600284768171262,
+      "termination_reason": "time_limit",
+      "video_file": "p1_rep_seed0_M1_eval100.mp4"
+    },
+    {
+      "train_seed": 0,
+      "condition_id": "M4",
+      "n_frames": 346,
+      "fps": 33,
+      "survival_time_s": 10.004999999999999,
+      "forward_distance_m": 9.607809228656471,
+      "termination_reason": "time_limit",
+      "video_file": "p1_rep_seed0_M4_eval100.mp4"
+    }
+  ]
+}

@@ -87,7 +87,7 @@ def plot_p1_training_curves(results_root: Path = V01_DIR / "results", seeds: tup
     surv_mean = grp["mean_survival_s"].mean().to_numpy()
     ax1.plot(x_m, surv_mean, color="#142e40", lw=2.3, label="5シード平均")
     ax1.axhline(10.005, color="#8a99a4", lw=1.0, ls=":")
-    ax1.set_xlabel("制御ステップ数  (×10⁶)")
+    ax1.set_xlabel(r"制御ステップ数  ($\times 10^6$)")
     ax1.set_ylabel("平均生存時間  (s)")
     ax1.set_title("エピソード平均生存時間と検証シード(50..54)選出点", loc="left", fontsize=11.5, weight="bold")
     ax1.grid(True, color="#e6edf1")
@@ -103,7 +103,7 @@ def plot_p1_training_curves(results_root: Path = V01_DIR / "results", seeds: tup
     ax2.fill_between(x_m, vx_mean - vx_sd, vx_mean + vx_sd, color="#3758ab", alpha=0.16, label="±1 SD")
     ax2.axhline(1.0, color="#00796c", lw=1.3, ls="--", label="目標速度 v* = 1.0 m/s")
     ax2.axhspan(0.8, 1.2, color="#00796c", alpha=0.07, label="歩行候補速度帯 [0.8, 1.2] m/s")
-    ax2.set_xlabel("制御ステップ数  (×10⁶)")
+    ax2.set_xlabel(r"制御ステップ数  ($\times 10^6$)")
     ax2.set_ylabel("前進速度  vx  (m/s)")
     ax2.set_title("前進速度の学習推移（立位停滞監視閾値 0.15 m/s）", loc="left", fontsize=11.5, weight="bold")
     ax2.grid(True, color="#e6edf1")
@@ -116,7 +116,7 @@ def plot_p1_training_curves(results_root: Path = V01_DIR / "results", seeds: tup
     ax3.plot(x_m, grp["step_mean_rew_alive"].mean(), color="#00796c", lw=1.8, label="生存項 w_alive·r_alive")
     ax3.plot(x_m, -grp["step_mean_cost_ctrl"].mean(), color="#bd5029", lw=1.5, ls="--", label="駆動罰 −w_ctrl·c_ctrl")
     ax3.plot(x_m, -grp["step_mean_cost_rate"].mean(), color="#7b5ea7", lw=1.5, ls=":", label="変化率罰 −w_rate·c_rate")
-    ax3.set_xlabel("制御ステップ数  (×10⁶)")
+    ax3.set_xlabel(r"制御ステップ数  ($\times 10^6$)")
     ax3.set_ylabel("1制御ステップあたり平均値")
     ax3.set_title("報酬項目別推移（5シード平均）", loc="left", fontsize=11.5, weight="bold")
     ax3.grid(True, color="#e6edf1")
@@ -131,7 +131,7 @@ def plot_p1_training_curves(results_root: Path = V01_DIR / "results", seeds: tup
     l1 = ax4.plot(x_m, slip_m, color="#bd5029", lw=2.2, label="接触点実滑り距離 (m)")
     l2 = ax4.plot(x_m, ctr_m, color="#c48a17", lw=1.8, ls="--", label="足中心水平移動量 [転がり含む] (m)")
     l3 = ax4_r.plot(x_m, alt_td, color="#00796c", lw=1.8, ls="-.", label="交互接地遷移回数 (右軸)")
-    ax4.set_xlabel("制御ステップ数  (×10⁶)")
+    ax4.set_xlabel(r"制御ステップ数  ($\times 10^6$)")
     ax4.set_ylabel("接地中の積算移動距離  (m)")
     ax4_r.set_ylabel("1エピソードあたり交互接地回数", color="#00796c")
     ax4.set_title("球形足の実滑り距離 vs 足中心移動量・交互接地回数", loc="left", fontsize=11.5, weight="bold")
@@ -149,6 +149,7 @@ def plot_p1_training_curves(results_root: Path = V01_DIR / "results", seeds: tup
 def plot_p1_cross_condition_transfer(eval_dir: Path = V01_DIR / "results" / "p1_eval") -> Path:
     df_sc = pd.read_csv(eval_dir / "p1_seed_level_aggregates.csv")
     df_cs = pd.read_csv(eval_dir / "p1_condition_summary_table.csv").set_index("eval_condition").loc[COND_ORDER].reset_index()
+    df_ep = pd.read_csv(eval_dir / "p1_all_episodes_300.csv")
 
     fig, axes = plt.subplots(2, 2, figsize=(14.0, 8.6))
     fig.subplots_adjust(left=0.07, right=0.96, bottom=0.09, top=0.82, wspace=0.22, hspace=0.35)
@@ -171,21 +172,46 @@ def plot_p1_cross_condition_transfer(eval_dir: Path = V01_DIR / "results" / "p1_
 
     x_idx = np.arange(len(COND_ORDER))
 
-    # Panel A: Gait establishment rate (bars = mean across 5 seeds, lines = paired per-seed trajectories)
+    # Panel A: Gait establishment rate vs SPEC §4 separated steady running/hopping completion rate
     ax1 = axes[0, 0]
     rates = df_cs["gait_pass_rate_mean"].to_numpy() * 100.0
-    bars = ax1.bar(x_idx, rates, color=[COND_COLORS[c] for c in COND_ORDER], alpha=0.78, width=0.54)
-    for idx, s in enumerate(sorted(df_sc["train_seed"].unique())):
-        sub = df_sc[df_sc["train_seed"] == s].set_index("eval_condition").loc[COND_ORDER]
-        ax1.plot(x_idx, sub["gait_pass_rate"].to_numpy() * 100.0, marker="o", ms=4.5, lw=1.1, alpha=0.75, color=SEED_COLORS[idx % len(SEED_COLORS)], label=f"seed={s}")
-    for b, val in zip(bars, rates):
-        ax1.text(b.get_x() + b.get_width() / 2.0, min(103.0, val + 2.5), f"{val:.1f}%", ha="center", va="bottom", fontsize=8.8, weight="bold")
+    steady_rates = (
+        df_sc.assign(steady_rate=df_sc["n_steady_reached"] / df_sc["n_eval_episodes"])
+        .groupby("eval_condition")["steady_rate"]
+        .mean()
+        .reindex(COND_ORDER)
+        .to_numpy()
+        * 100.0
+    )
+    ax1.bar(
+        x_idx - 0.18,
+        rates,
+        color="#142e40",
+        alpha=0.82,
+        width=0.34,
+        label="厳密歩行成立率 [30ms非接地なし]",
+    )
+    bars_run = ax1.bar(
+        x_idx + 0.18,
+        steady_rates,
+        color=[COND_COLORS[c] for c in COND_ORDER],
+        alpha=0.68,
+        width=0.34,
+        edgecolor="#142e40",
+        lw=0.8,
+        ls="--",
+        label="分離集計：走行・跳躍系 定常到達率",
+    )
+    for xi, val in zip(x_idx - 0.18, rates):
+        ax1.text(xi, val + 2.0, f"{val:.0f}%", ha="center", va="bottom", fontsize=8.0, color="#142e40", weight="bold")
+    for b, val in zip(bars_run, steady_rates):
+        ax1.text(b.get_x() + b.get_width() / 2.0, min(104.0, val + 2.0), f"{val:.0f}%", ha="center", va="bottom", fontsize=8.0, color="#00796c", weight="bold")
     ax1.set_xticks(x_idx, COND_ORDER)
-    ax1.set_ylim(0, 115)
-    ax1.set_ylabel("歩行候補成立率  (%)")
-    ax1.set_title("主指標①：条件別 歩行成立率（学習シード内集約・対比較）", loc="left", fontsize=11.5, weight="bold")
+    ax1.set_ylim(0, 118)
+    ax1.set_ylabel("比率  (%)")
+    ax1.set_title("主指標①：厳密歩行成立率と分離集計（走行・跳躍系）到達率", loc="left", fontsize=11.5, weight="bold")
     ax1.grid(axis="y", color="#e6edf1")
-    ax1.legend(loc="best", fontsize=8.0, ncol=3, frameon=True, facecolor="white", framealpha=0.88)
+    ax1.legend(loc="center right", fontsize=8.0, frameon=True, facecolor="white", framealpha=0.92)
 
     # Panel B: Survival time & steady-state forward velocity (NaN-excluded steady episodes)
     ax2 = axes[0, 1]
@@ -211,24 +237,37 @@ def plot_p1_cross_condition_transfer(eval_dir: Path = V01_DIR / "results" / "p1_
     ax3_r = ax3.twinx()
     sw_cm = df_cs["step_width_gait_m_mean"].to_numpy() * 100.0
     sw_sd_cm = df_cs["step_width_gait_m_sd"].fillna(0.0).to_numpy() * 100.0
-    # Fallback to all-steady step width if gait-only is NaN for some condition, marking visually
-    sw_all_cm = df_sc.groupby("eval_condition")["step_width_all_steady_m"].mean().reindex(COND_ORDER).to_numpy() * 100.0
-    use_sw = np.where(np.isfinite(sw_cm), sw_cm, np.where(np.isfinite(sw_all_cm), sw_all_cm, 0.0))
-    ax3.bar(x_idx, use_sw, width=0.46, yerr=np.where(np.isfinite(sw_cm), sw_sd_cm, 0.0), capsize=3, color="#142e40", alpha=0.76, label="歩隔 step width (cm)")
+    sw_all_grp = df_sc.groupby("eval_condition")["step_width_all_steady_m"]
+    sw_all_cm = sw_all_grp.mean().reindex(COND_ORDER).to_numpy() * 100.0
+    sw_all_sd_cm = sw_all_grp.std(ddof=1).fillna(0.0).reindex(COND_ORDER).to_numpy() * 100.0
+    use_gait_sw = np.any(np.isfinite(sw_cm))
+    use_sw = sw_cm if use_gait_sw else sw_all_cm
+    use_sw_sd = sw_sd_cm if use_gait_sw else sw_all_sd_cm
+    sw_lbl = "歩隔 step width (cm)" if use_gait_sw else "歩隔 step width [定常分離集計] (cm)"
+    ax3.bar(x_idx, use_sw, width=0.46, yerr=use_sw_sd, capsize=3, color="#142e40", alpha=0.76, label=sw_lbl)
+
     toe_deg = df_cs["toe_out_gait_deg_mean"].to_numpy()
     hip_deg = df_cs["hip_ext_rot_gait_deg_mean"].to_numpy()
+    if not np.any(np.isfinite(toe_deg)):
+        # Aggregate within train_seed first across steady-window episodes
+        ep_st = df_ep[df_ep["steady_window_reached"].astype(bool)]
+        toe_by_sc = ep_st.groupby(["train_seed", "eval_condition"])["toe_out_mean_rad"].mean() * (180.0 / math.pi)
+        hip_by_sc = ep_st.groupby(["train_seed", "eval_condition"])["hip_ext_rot_mean_rad"].mean() * (180.0 / math.pi)
+        toe_deg = toe_by_sc.groupby("eval_condition").mean().reindex(COND_ORDER).to_numpy()
+        hip_deg = hip_by_sc.groupby("eval_condition").mean().reindex(COND_ORDER).to_numpy()
+
     if np.any(np.isfinite(toe_deg)):
-        ax3_r.plot(x_idx, toe_deg, color="#bd5029", marker="s", lw=1.9, label="足先角 toe-out (°)")
+        ax3_r.plot(x_idx, toe_deg, color="#bd5029", marker="s", lw=1.9, label="足先角 toe-out [定常] (°)")
     if np.any(np.isfinite(hip_deg)):
-        ax3_r.plot(x_idx, hip_deg, color="#7b5ea7", marker="^", lw=1.9, ls="--", label="股関節外旋 (°)")
+        ax3_r.plot(x_idx, hip_deg, color="#7b5ea7", marker="^", lw=1.9, ls="--", label="股関節外旋 [定常] (°)")
     ax3.set_xticks(x_idx, COND_ORDER)
     ax3.set_ylabel("歩隔  (cm)")
     ax3_r.set_ylabel("外向き角度  (°)", color="#bd5029")
-    ax3.set_title("主指標②：歩隔と足先角・股関節外旋（B0足首0自由度制約下）", loc="left", fontsize=11.5, weight="bold")
+    ax3.set_title("主指標②：歩隔と足先角・股関節外旋（定常交互接地試行）", loc="left", fontsize=11.5, weight="bold")
     ax3.grid(axis="y", color="#e6edf1")
     h1, l1 = ax3.get_legend_handles_labels()
     h2, l2 = ax3_r.get_legend_handles_labels()
-    ax3.legend(h1 + h2, l1 + l2, loc="best", fontsize=8.2, frameon=True, facecolor="white")
+    ax3.legend(h1 + h2, l1 + l2, loc="lower right", fontsize=7.9, frameon=True, facecolor="white", framealpha=0.92)
 
     # Panel D: True contact-point slip vs Foot-center translation & Mechanical Cost of Transport
     ax4 = axes[1, 1]
@@ -242,7 +281,7 @@ def plot_p1_cross_condition_transfer(eval_dir: Path = V01_DIR / "results" / "p1_
         ax4_r.plot(x_idx, cot_m, color="#142e40", marker="o", lw=2.0, label="無次元機械仕事 CoT_mech (右軸)")
     ax4.set_xticks(x_idx, COND_ORDER)
     ax4.set_ylabel("1エピソードあたり距離  (m)")
-    ax4_r.set_ylabel("無次元正機械仕事  W⁺/(Mg·Δx)")
+    ax4_r.set_ylabel(r"無次元正機械仕事  $W_+ / (Mg \cdot \Delta x)$")
     ax4.set_title("実滑り距離 vs 足中心移動量・無次元正機械仕事", loc="left", fontsize=11.5, weight="bold")
     ax4.grid(axis="y", color="#e6edf1")
     h1, l1 = ax4.get_legend_handles_labels()

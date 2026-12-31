@@ -261,12 +261,23 @@ class SingleGaitEnv:
         warn_sum = 0
         cur_ctrl_idx = self.ctrl_step_count
 
+        l_prev_x = float(self._prev_foot_xy["left"][0])
+        l_prev_y = float(self._prev_foot_xy["left"][1])
+        r_prev_x = float(self._prev_foot_xy["right"][0])
+        r_prev_y = float(self._prev_foot_xy["right"][1])
+        l_sid = self.left_foot_sid
+        r_sid = self.right_foot_sid
+        dt_phys = self.dt_phys
+        h_idx = self.iface.hinge_dof_indices
+        h_slice = slice(int(h_idx[0]), int(h_idx[-1]) + 1) if np.array_equal(h_idx, np.arange(h_idx[0], h_idx[-1] + 1)) else h_idx
+        work_acc = 0.0
+
         for _ in range(self.frame_skip):
             mujoco.mj_step(self.model, self.data)
-            if not (np.all(np.isfinite(self.data.qpos)) and np.all(np.isfinite(self.data.qvel))):
-                numerical_anomaly = True
-                break
-            warn_sum = int(np.sum(self.data.warning.number))
+            if not (math.isfinite(float(self.data.qpos[0])) and math.isfinite(float(self.data.qvel[0]))):
+                if not (np.all(np.isfinite(self.data.qpos)) and np.all(np.isfinite(self.data.qvel))):
+                    numerical_anomaly = True
+                    break
 
             # Ensure site_xpos, subtree_com, and cdof match end-of-substep qpos(t+dt)
             mujoco.mj_kinematics(self.model, self.data)
@@ -281,29 +292,57 @@ class SingleGaitEnv:
                 self._wrench_buf,
             )
 
-            for side, sid in (("left", self.left_foot_sid), ("right", self.right_foot_sid)):
-                cur_xy = self.data.site_xpos[sid, :2]
-                center_step_m = float(np.linalg.norm(cur_xy - self._prev_foot_xy[side]))
-                v_tang, has_con = slip_speeds[side]
-                slip_step_m = (v_tang * self.dt_phys) if has_con else 0.0
+            site_xpos = self.data.site_xpos
+            lx = float(site_xpos[l_sid, 0])
+            ly = float(site_xpos[l_sid, 1])
+            l_ctr_step = math.hypot(lx - l_prev_x, ly - l_prev_y)
+            l_prev_x, l_prev_y = lx, ly
+            l_vt, l_hc = slip_speeds["left"]
+            if l_hc:
+                l_sl_step = l_vt * dt_phys
+                self._all_contact_center_trans_m["left"] += l_ctr_step
+                self._all_contact_slip_m["left"] += l_sl_step
+            else:
+                l_sl_step = 0.0
+            if self.contact_rec.foot_in_stance["left"]:
+                self._stance_steps["left"] += 1
+                self._foot_center_trans_m["left"] += l_ctr_step
+                self._foot_slip_m["left"] += l_sl_step
 
-                if has_con:
-                    self._all_contact_center_trans_m[side] += center_step_m
-                    self._all_contact_slip_m[side] += slip_step_m
-
-                if self.contact_rec.foot_in_stance[side]:
-                    self._stance_steps[side] += 1
-                    self._foot_center_trans_m[side] += center_step_m
-                    self._foot_slip_m[side] += slip_step_m
-                self._prev_foot_xy[side] = cur_xy.copy()
+            rx = float(site_xpos[r_sid, 0])
+            ry = float(site_xpos[r_sid, 1])
+            r_ctr_step = math.hypot(rx - r_prev_x, ry - r_prev_y)
+            r_prev_x, r_prev_y = rx, ry
+            r_vt, r_hc = slip_speeds["right"]
+            if r_hc:
+                r_sl_step = r_vt * dt_phys
+                self._all_contact_center_trans_m["right"] += r_ctr_step
+                self._all_contact_slip_m["right"] += r_sl_step
+            else:
+                r_sl_step = 0.0
+            if self.contact_rec.foot_in_stance["right"]:
+                self._stance_steps["right"] += 1
+                self._foot_center_trans_m["right"] += r_ctr_step
+                self._foot_slip_m["right"] += r_sl_step
 
             # Positive mechanical work sum_j max(tau_j * qdot_j, 0) * dt_phys
-            tau_base = self.data.qfrc_actuator[self.iface.hinge_dof_indices]
-            qdot_base = self.data.qvel[self.iface.hinge_dof_indices]
-            self._pos_mech_work_j += float(np.sum(np.maximum(tau_base * qdot_base, 0.0))) * self.dt_phys
+            pwr = self.data.qfrc_actuator[h_slice] * self.data.qvel[h_slice]
+            work_acc += float(np.sum(pwr[pwr > 0.0])) * dt_phys
 
             if substep_observer is not None:
                 substep_observer(self.model, self.data, cur_ctrl_idx)
+
+        self._prev_foot_xy["left"][0] = l_prev_x
+        self._prev_foot_xy["left"][1] = l_prev_y
+        self._prev_foot_xy["right"][0] = r_prev_x
+        self._prev_foot_xy["right"][1] = r_prev_y
+        self._pos_mech_work_j += work_acc
+
+        if not numerical_anomaly:
+            if not (np.all(np.isfinite(self.data.qpos)) and np.all(np.isfinite(self.data.qvel))):
+                numerical_anomaly = True
+            else:
+                warn_sum = int(np.sum(self.data.warning.number))
 
         self.ctrl_step_count += 1
         if self.ctrl_step_count == TRANSIENT_CTRL_STEPS and not numerical_anomaly:

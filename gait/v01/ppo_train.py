@@ -481,6 +481,7 @@ def run_ppo(
     out_dir: Path | None = None,
     skip_video: bool = False,
     halt_on_stagnation: bool = True,
+    resume_auto: bool = False,
 ) -> dict[str, Any]:
     is_smoke = mode == "smoke"
     total_updates = (
@@ -525,11 +526,22 @@ def run_ppo(
         raise RuntimeError(f"Parallel CPU bit-exactness check FAILED: {bit_check}")
 
     # 2. Spawn/fork CPU MuJoCo worker processes BEFORE initializing PyTorch CUDA context
+    resume_state_path = out_dir / "resume_trainer_state.pt"
+    can_resume = (not is_smoke) and resume_auto and resume_state_path.exists()
+    resume_data: dict[str, Any] | None = None
+    if can_resume:
+        resume_data = torch.load(resume_state_path, map_location="cpu", weights_only=False)
+        if resume_data.get("is_smoke_only_do_not_reuse", False):
+            raise RuntimeError("Refusing to resume from a smoke-marked state!")
+        if int(resume_data["seed"]) != int(seed) or str(resume_data["condition_id"]) != str(condition_id):
+            raise RuntimeError("Resume state seed/condition mismatch!")
+
+    env_base_seed = seed * 10000 + 1 + (int(resume_data["update_idx"]) * 100 if resume_data is not None else 0)
     vec_env = ParallelGaitVecEnv(
         condition_id=condition_id,
         num_envs=num_envs,
         n_workers=n_workers,
-        base_seed=seed * 10000 + 1,
+        base_seed=env_base_seed,
         auto_reset=True,
     )
 
@@ -559,13 +571,38 @@ def run_ppo(
 
     completed_episodes: list[GaitEpisodeMetrics] = []
     train_log_rows: list[dict[str, Any]] = []
-    saved_ckpt_paths: list[Path] = []
+    saved_ckpt_paths: list[Path] = sorted(out_dir.glob("ckpt_update_*.pt")) if resume_data is not None else []
     total_anomalies = 0
     total_warnings = 0
     stagnation_streak = 0
     stagnation_triggered = False
     stagnation_trigger_update: int | None = None
-    updates_executed = 0
+    start_update = 1
+    prior_wall_elapsed_s = 0.0
+    prior_episodes_count = 0
+
+    if resume_data is not None:
+        model.load_state_dict(resume_data["model_state_dict"])
+        optimizer.load_state_dict(resume_data["optimizer_state_dict"])
+        obs_rms.load_state_dict(resume_data["obs_rms_state"])
+        start_update = int(resume_data["update_idx"]) + 1
+        prior_wall_elapsed_s = float(resume_data.get("wall_elapsed_s", 0.0))
+        train_log_rows = list(resume_data.get("train_log_rows", []))
+        stagnation_streak = int(resume_data.get("stagnation_streak", 0))
+        total_anomalies = int(resume_data.get("total_anomalies", 0))
+        total_warnings = int(resume_data.get("total_warnings", 0))
+        prior_episodes_count = int(resume_data.get("total_episodes_completed", 0))
+        if "np_rng_state" in resume_data:
+            np.random.set_state(resume_data["np_rng_state"])
+        if "torch_rng_state" in resume_data:
+            torch.set_rng_state(resume_data["torch_rng_state"])
+        print(
+            f"[resume seed={seed}] Resuming cleanly from saved update {start_update - 1}/{total_updates} "
+            f"(prior_wall={prior_wall_elapsed_s:.1f}s, saved_ckpts={len(saved_ckpt_paths)})",
+            flush=True,
+        )
+
+    updates_executed = start_update - 1
 
     try:
         raw_obs = vec_env.reset()
@@ -575,7 +612,7 @@ def run_ppo(
 
         t_train_start = time.perf_counter()
 
-        for update in range(1, total_updates + 1):
+        for update in range(start_update, total_updates + 1):
             t_up0 = time.perf_counter()
             # Linear LR schedule anchored to FULL_BUDGET_UPDATES (1221)
             frac = max(0.0, 1.0 - (update - 1.0) / float(FULL_BUDGET_UPDATES))
@@ -702,7 +739,7 @@ def run_ppo(
 
             updates_executed = update
             t_up_elapsed = time.perf_counter() - t_up0
-            cum_elapsed = time.perf_counter() - t_train_start
+            cum_elapsed = prior_wall_elapsed_s + (time.perf_counter() - t_train_start)
             ctrl_steps_done = update * batch_size
             recent_eps = completed_episodes[ep_start_idx:]
             window_eps = completed_episodes[-50:] if completed_episodes else []
@@ -793,12 +830,39 @@ def run_ppo(
                     condition_id=condition_id,
                     is_smoke_only=False,
                 )
-                saved_ckpt_paths.append(ckpt_p)
+                if ckpt_p not in saved_ckpt_paths:
+                    saved_ckpt_paths.append(ckpt_p)
+                pd.DataFrame(train_log_rows).to_csv(out_dir / "training_log.csv", index=False)
+                tmp_res = resume_state_path.with_suffix(".tmp")
+                torch.save(
+                    {
+                        "series_id": "gait-v01",
+                        "base_id": "B0",
+                        "condition_id": condition_id,
+                        "seed": int(seed),
+                        "is_smoke_only_do_not_reuse": False,
+                        "update_idx": int(update),
+                        "wall_elapsed_s": float(cum_elapsed),
+                        "model_state_dict": {k: v.detach().cpu() for k, v in model.state_dict().items()},
+                        "optimizer_state_dict": optimizer.state_dict(),
+                        "obs_rms_state": obs_rms.state_dict(),
+                        "train_log_rows": train_log_rows,
+                        "stagnation_streak": int(stagnation_streak),
+                        "total_anomalies": int(total_anomalies),
+                        "total_warnings": int(total_warnings),
+                        "total_episodes_completed": int(prior_episodes_count + len(completed_episodes)),
+                        "np_rng_state": np.random.get_state(),
+                        "torch_rng_state": torch.get_rng_state(),
+                    },
+                    tmp_res,
+                )
+                tmp_res.replace(resume_state_path)
+                print(f"[ckpt-saved s={seed} u={update:04d}]", flush=True)
 
             if (not is_smoke) and stagnation_triggered and halt_on_stagnation:
                 break
 
-        total_train_wall_s = time.perf_counter() - t_train_start
+        total_train_wall_s = prior_wall_elapsed_s + (time.perf_counter() - t_train_start)
     finally:
         vec_env.close()
 
@@ -959,7 +1023,7 @@ def run_ppo(
         "eval_and_video_wall_time_s": t_eval_elapsed,
         "measured_ctrl_steps_per_sec": sustained_ctrl_sps,
         "measured_physics_steps_per_sec": sustained_ctrl_sps * 15.0,
-        "total_episodes_completed_in_training": len(completed_episodes),
+        "total_episodes_completed_in_training": int(prior_episodes_count + len(completed_episodes)),
         "numerical_anomalies": total_anomalies,
         "mujoco_warnings": total_warnings,
         "eval_M1_10seeds_summary": {
@@ -1007,6 +1071,7 @@ def main() -> None:
     parser.add_argument("--out-dir", type=Path, default=None)
     parser.add_argument("--skip-video", action="store_true")
     parser.add_argument("--no-halt-on-stagnation", action="store_true")
+    parser.add_argument("--resume-auto", action="store_true")
     args = parser.parse_args()
 
     summary = run_ppo(
@@ -1020,6 +1085,7 @@ def main() -> None:
         out_dir=args.out_dir,
         skip_video=args.skip_video,
         halt_on_stagnation=(not args.no_halt_on_stagnation),
+        resume_auto=args.resume_auto,
     )
     print(
         f"[gait-v01 {summary['mode']} seed={summary['seed']}] DONE: {summary['total_control_steps']} ctrl steps "

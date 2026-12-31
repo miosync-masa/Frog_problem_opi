@@ -300,73 +300,91 @@ class PhysicsStepContactRecorder:
         assert self._geom_channel_lookup is not None
 
         self.physics_steps += 1
+        dt_s = self.dt_s
+        ncon = int(data.ncon)
+        l_fz = 0.0
+        r_fz = 0.0
         step_force_mag: dict[str, float] = {ch: 0.0 for ch in CONTACT_CHANNELS}
-        step_force_z: dict[str, float] = {ch: 0.0 for ch in CONTACT_CHANNELS}
-        step_has_contact: dict[str, bool] = {ch: False for ch in CONTACT_CHANNELS}
-        wrench = self._wrench_buf
-        lookup = self._geom_channel_lookup
-        added_gids = self._added_col_gids
 
-        for cid in range(data.ncon):
-            con = data.contact[cid]
-            g1 = int(con.geom1)
-            g2 = int(con.geom2)
-            hit = lookup.get((g1, g2))
-            if hit is not None:
-                channel, sign = hit
-            elif (g1 in added_gids) or (g2 in added_gids):
-                channel, sign = "added_leakage", 1.0
-            else:
-                continue
+        if ncon > 0:
+            step_force_z: dict[str, float] = {}
+            wrench = self._wrench_buf
+            lookup = self._geom_channel_lookup
+            added_gids = self._added_col_gids
 
-            mujoco.mj_contactForce(model, data, cid, wrench)
-            c_frame = con.frame.reshape(3, 3)
-            # Force exerted by geom1 on geom2 in world frame
-            f_on_g2 = c_frame.T @ wrench[:3]
-            f_mag = float(np.linalg.norm(f_on_g2))
-            dist = float(con.dist)
-            f_on_target_z = sign * float(f_on_g2[2])
+            for cid in range(ncon):
+                con = data.contact[cid]
+                g1 = int(con.geom1)
+                g2 = int(con.geom2)
+                hit = lookup.get((g1, g2))
+                if hit is not None:
+                    channel, sign = hit
+                elif (g1 in added_gids) or (g2 in added_gids):
+                    channel, sign = "added_leakage", 1.0
+                else:
+                    continue
 
-            step_has_contact[channel] = True
-            step_force_mag[channel] += f_mag
-            step_force_z[channel] += max(0.0, f_on_target_z) if "foot_floor" in channel else f_on_target_z
-            if dist < self.min_dist_m[channel]:
-                self.min_dist_m[channel] = dist
+                mujoco.mj_contactForce(model, data, cid, wrench)
+                w0 = float(wrench[0])
+                w1 = float(wrench[1])
+                w2 = float(wrench[2])
+                # con.frame is orthonormal 3x3: ||frame.T @ w||_2 == ||w||_2, and world-z is col 2 of frame
+                f_mag = math.sqrt(w0 * w0 + w1 * w1 + w2 * w2)
+                cf = con.frame
+                fz_g2 = float(cf[2]) * w0 + float(cf[5]) * w1 + float(cf[8]) * w2
+                f_on_target_z = sign * fz_g2
+                dist = float(con.dist)
 
-        for ch in CONTACT_CHANNELS:
-            if step_has_contact[ch]:
+                step_force_mag[channel] += f_mag
+                fz_acc = max(0.0, f_on_target_z) if ("foot_floor" in channel) else f_on_target_z
+                step_force_z[channel] = step_force_z.get(channel, 0.0) + fz_acc
+                if dist < self.min_dist_m[channel]:
+                    self.min_dist_m[channel] = dist
+
+            for ch, fz_val in step_force_z.items():
+                fm_val = step_force_mag[ch]
                 self.active_contact_steps[ch] += 1
-            self.cumulative_impulse_mag_ns[ch] += step_force_mag[ch] * self.dt_s
-            self.cumulative_vertical_impulse_ns[ch] += step_force_z[ch] * self.dt_s
-            if step_force_mag[ch] > self.peak_force_mag_n[ch]:
-                self.peak_force_mag_n[ch] = step_force_mag[ch]
+                self.cumulative_impulse_mag_ns[ch] += fm_val * dt_s
+                self.cumulative_vertical_impulse_ns[ch] += fz_val * dt_s
+                if fm_val > self.peak_force_mag_n[ch]:
+                    self.peak_force_mag_n[ch] = fm_val
+
+            l_fz = step_force_z.get("left_foot_floor", 0.0)
+            r_fz = step_force_z.get("right_foot_floor", 0.0)
 
         # Update 30 ms touchdown / liftoff / flight state machine at physics-step resolution
-        hold_steps = max(1, int(round(self.hold_duration_s / self.dt_s)))
+        hold_steps = max(1, int(round(self.hold_duration_s / dt_s)))
         td_thresh = self.touchdown_bw_ratio * self.body_weight_n
         lo_thresh = self.liftoff_bw_ratio * self.body_weight_n
 
-        for side, ch in (("left", "left_foot_floor"), ("right", "right_foot_floor")):
-            fz = step_force_z[ch]
+        for side, fz in (("left", l_fz), ("right", r_fz)):
             if not self.foot_in_stance[side]:
-                self._above_td_count[side] = (self._above_td_count[side] + 1) if (fz > td_thresh) else 0
-                if self._above_td_count[side] >= hold_steps:
-                    self.foot_in_stance[side] = True
-                    self._below_lo_count[side] = 0
-                    t_onset = float(data.time - (hold_steps - 1) * self.dt_s)
-                    self.touchdown_events_s.append((side, t_onset))
-            else:
-                self._below_lo_count[side] = (self._below_lo_count[side] + 1) if (fz < lo_thresh) else 0
-                if self._below_lo_count[side] >= hold_steps:
-                    self.foot_in_stance[side] = False
+                if fz > td_thresh:
+                    cnt = self._above_td_count[side] + 1
+                    self._above_td_count[side] = cnt
+                    if cnt >= hold_steps:
+                        self.foot_in_stance[side] = True
+                        self._below_lo_count[side] = 0
+                        self.touchdown_events_s.append((side, float(data.time - (hold_steps - 1) * dt_s)))
+                else:
                     self._above_td_count[side] = 0
-                    t_onset = float(data.time - (hold_steps - 1) * self.dt_s)
-                    self.liftoff_events_s.append((side, t_onset))
+            else:
+                if fz < lo_thresh:
+                    cnt = self._below_lo_count[side] + 1
+                    self._below_lo_count[side] = cnt
+                    if cnt >= hold_steps:
+                        self.foot_in_stance[side] = False
+                        self._above_td_count[side] = 0
+                        self.liftoff_events_s.append((side, float(data.time - (hold_steps - 1) * dt_s)))
+                else:
+                    self._below_lo_count[side] = 0
 
-        both_air = (step_force_z["left_foot_floor"] < lo_thresh) and (step_force_z["right_foot_floor"] < lo_thresh)
-        self._both_air_count = (self._both_air_count + 1) if both_air else 0
-        if self._both_air_count >= hold_steps:
-            self.flight_steps_30ms_detected = True
+        if (l_fz < lo_thresh) and (r_fz < lo_thresh):
+            self._both_air_count += 1
+            if self._both_air_count >= hold_steps:
+                self.flight_steps_30ms_detected = True
+        else:
+            self._both_air_count = 0
 
         return step_force_mag
 
@@ -534,6 +552,10 @@ def compute_foot_contact_tangential_slip_mps(
 
     Returns dict mapping 'left' and 'right' to `(tangential_speed_mps, has_active_contact)`.
     """
+    ncon = int(data.ncon)
+    if ncon == 0:
+        return {"left": (0.0, False), "right": (0.0, False)}
+
     if foot_contact_ids is None:
         floor_gid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "floor"))
         l_fgid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "left_foot"))
@@ -546,47 +568,47 @@ def compute_foot_contact_tangential_slip_mps(
     jacp = np.zeros((3, model.nv), dtype=np.float64) if jacp_buf is None else jacp_buf
     wrench = np.zeros(6, dtype=np.float64) if wrench_buf is None else wrench_buf
 
-    weighted_sum = {"left": 0.0, "right": 0.0}
-    weight_tot = {"left": 0.0, "right": 0.0}
-    unweighted_sum = {"left": 0.0, "right": 0.0}
-    count = {"left": 0, "right": 0}
+    l_wsum, l_wtot, l_usum, l_cnt = 0.0, 0.0, 0.0, 0
+    r_wsum, r_wtot, r_usum, r_cnt = 0.0, 0.0, 0.0, 0
 
-    for cid in range(data.ncon):
+    for cid in range(ncon):
         con = data.contact[cid]
-        g1, g2 = int(con.geom1), int(con.geom2)
+        g1 = int(con.geom1)
+        g2 = int(con.geom2)
         if (g1 == floor_gid and g2 == l_fgid) or (g2 == floor_gid and g1 == l_fgid):
-            side_hit = "left"
+            is_left = True
             fbid = l_fbid
         elif (g1 == floor_gid and g2 == r_fgid) or (g2 == floor_gid and g1 == r_fgid):
-            side_hit = "right"
+            is_left = False
             fbid = r_fbid
         else:
             continue
 
         mujoco.mj_jac(model, data, jacp, None, con.pos, fbid)
-        v_rel_world = jacp @ data.qvel
-        c_frame = con.frame.reshape(3, 3)
-        vt1 = float(np.dot(v_rel_world, c_frame[1]))
-        vt2 = float(np.dot(v_rel_world, c_frame[2]))
+        v_rel = jacp @ data.qvel
+        vx, vy, vz = float(v_rel[0]), float(v_rel[1]), float(v_rel[2])
+        cf = con.frame
+        vt1 = vx * float(cf[3]) + vy * float(cf[4]) + vz * float(cf[5])
+        vt2 = vx * float(cf[6]) + vy * float(cf[7]) + vz * float(cf[8])
         v_tang = math.hypot(vt1, vt2)
 
         mujoco.mj_contactForce(model, data, cid, wrench)
         fn = max(0.0, float(wrench[0]))
 
-        weighted_sum[side_hit] += fn * v_tang
-        weight_tot[side_hit] += fn
-        unweighted_sum[side_hit] += v_tang
-        count[side_hit] += 1
-
-    out: dict[str, tuple[float, bool]] = {}
-    for side in ("left", "right"):
-        if count[side] == 0:
-            out[side] = (0.0, False)
-        elif weight_tot[side] > 1.0e-12:
-            out[side] = (weighted_sum[side] / weight_tot[side], True)
+        if is_left:
+            l_wsum += fn * v_tang
+            l_wtot += fn
+            l_usum += v_tang
+            l_cnt += 1
         else:
-            out[side] = (unweighted_sum[side] / count[side], True)
-    return out
+            r_wsum += fn * v_tang
+            r_wtot += fn
+            r_usum += v_tang
+            r_cnt += 1
+
+    l_out = (0.0, False) if l_cnt == 0 else ((l_wsum / l_wtot if l_wtot > 1.0e-12 else l_usum / l_cnt), True)
+    r_out = (0.0, False) if r_cnt == 0 else ((r_wsum / r_wtot if r_wtot > 1.0e-12 else r_usum / r_cnt), True)
+    return {"left": l_out, "right": r_out}
 
 
 def compute_load_reaction_moments_about_com(

@@ -1,0 +1,76 @@
+{
+  "series_id": "gait-v01",
+  "base_id": "B0",
+  "phase": "P1_full_5seed_M1_training",
+  "runtime_spec": "Colab Pro+ T4 High-RAM",
+  "max_parallel_sessions_configured": 3,
+  "budget_cap_cu": 30.0,
+  "balance_before_cu": 4299.92,
+  "balance_after_cu": 4273.38,
+  "measured_total_cu_spent": 26.54,
+  "within_30_cu_budget": true,
+  "active_assignments_at_exit": 0,
+  "burn_rate_at_exit_cu_per_hr": 0.0,
+  "total_pool_wall_time_s": 16006.257468883,
+  "stagnation_halted": false,
+  "budget_halted": false,
+  "halt_reason": null,
+  "seed_results": [
+    {
+      "seed": 0,
+      "status": "completed",
+      "wall_s": 6909.324581832,
+      "train_wall_time_s": 6776.645665721,
+      "updates_completed": 1221,
+      "selected_update_idx": 1221,
+      "m1_gait_rate": 0.0,
+      "m1_vx_steady_mps": 0.9931648089905691,
+      "measured_ctrl_sps": 1476.0151988757984
+    },
+    {
+      "seed": 1,
+      "status": "completed",
+      "wall_s": 6870.817668145999,
+      "train_wall_time_s": 6773.149751331,
+      "updates_completed": 1221,
+      "selected_update_idx": 1200,
+      "m1_gait_rate": 0.0,
+      "m1_vx_steady_mps": 1.0744878467392671,
+      "measured_ctrl_sps": 1476.77703391017
+    },
+    {
+      "seed": 2,
+      "status": "completed",
+      "wall_s": 7586.173874626998,
+      "train_wall_time_s": 7354.392959412,
+      "updates_completed": 1221,
+      "selected_update_idx": 1221,
+      "m1_gait_rate": 0.0,
+      "m1_vx_steady_mps": 0.9742664630834422,
+      "measured_ctrl_sps": 1360.0622179426916
+    },
+    {
+      "seed": 3,
+      "status": "completed",
+      "wall_s": 8001.708195502004,
+      "train_wall_time_s": 7722.280379364,
+      "updates_completed": 1221,
+      "selected_update_idx": 1221,
+      "m1_gait_rate": 0.0,
+      "m1_vx_steady_mps": 0.9786895170197697,
+      "measured_ctrl_sps": 1295.2692091741678
+    },
+    {
+      "seed": 4,
+      "status": "completed",
+      "wall_s": 7235.4755811,
+      "train_wall_time_s": 7083.037923471,
+      "updates_completed": 1221,
+      "selected_update_idx": 1221,
+      "m1_gait_rate": 0.0,
+      "m1_vx_steady_mps": 0.9895160123810376,
+      "measured_ctrl_sps": 1412.1669413705988
+    }
+  ],
+  "errors": []
+}

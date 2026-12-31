@@ -1,0 +1,112 @@
+{
+  "series_id": "gait-v01",
+  "base_id": "B0",
+  "mode": "full",
+  "condition_id": "M1",
+  "seed": 1,
+  "is_smoke_weights_deleted": false,
+  "smoke_reuse_guard_verified": true,
+  "checkpoint_roundtrip_max_action_diff": 0.0,
+  "stagnation_monitor": {
+    "triggered": false,
+    "trigger_update": null,
+    "final_streak_updates": 0,
+    "threshold_updates": 200
+  },
+  "checkpoint_selection": {
+    "selection_mode": "validation_seeds_50_to_54_lexicographic",
+    "selected_checkpoint_file": "ckpt_update_1200.pt",
+    "selected_update_idx": 1200,
+    "selected_control_steps": 9830400,
+    "val_gait_candidates": 0,
+    "val_gait_pass_rate": 0.0,
+    "val_passed_mean_abs_vx_err_mps": NaN,
+    "val_mean_vx_steady_mps": 1.099135764461074,
+    "val_mean_survival_s": 10.004999999999999
+  },
+  "host_platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+  "cpu_count": 8,
+  "n_workers": 8,
+  "num_envs": 64,
+  "n_steps_per_env_per_update": 128,
+  "device": "cuda",
+  "device_name": "Tesla T4",
+  "parallel_bit_exactness": {
+    "condition_id": "M1",
+    "num_envs": 16,
+    "n_workers": 4,
+    "n_ctrl_steps": 100,
+    "n_physics_steps_per_env": 1500,
+    "max_obs_diff": 0.0,
+    "max_rew_diff": 0.0,
+    "max_qpos_diff": 0.0,
+    "max_qvel_diff": 0.0,
+    "bit_exact": true
+  },
+  "parallel_bit_check_time_s": 4.173844102000004,
+  "updates_completed": 1221,
+  "target_updates": 1221,
+  "total_control_steps": 10002432,
+  "total_physics_steps": 150036480,
+  "train_wall_time_s": 6773.149751331,
+  "eval_and_video_wall_time_s": 97.66791681499944,
+  "measured_ctrl_steps_per_sec": 1476.77703391017,
+  "measured_physics_steps_per_sec": 22151.65550865255,
+  "total_episodes_completed_in_training": 59942,
+  "numerical_anomalies": 0,
+  "mujoco_warnings": 0,
+  "eval_M1_10seeds_summary": {
+    "gait_candidate_rate": 0.0,
+    "n_steady_window_reached": 10,
+    "mean_survival_time_s": 10.004999999999999,
+    "std_survival_time_s": 1.7763568394002505e-15,
+    "mean_vx_all_mps": 1.0367962736129068,
+    "mean_vx_steady_mps": 1.0744878467392671,
+    "mean_forward_distance_m": 10.373146717497134,
+    "mean_rew_total": 1506.9685705332793,
+    "mean_rew_vel": 884.1666026375879,
+    "mean_rew_alive": 667.0,
+    "mean_cost_ctrl": 29.03434452149046,
+    "mean_cost_rate": 15.163687582818397,
+    "mean_left_touchdowns": 19.3,
+    "mean_right_touchdowns": 38.1,
+    "mean_alternating_touchdowns": 37.1,
+    "mean_left_stance_time_s": 2.6647,
+    "mean_right_stance_time_s": 4.3908000000000005,
+    "mean_total_foot_center_trans_m": 2.7642161921688198,
+    "mean_total_foot_slip_m": 1.1570294289720533,
+    "locomotion_modes": {
+      "running_or_hopping": 10
+    }
+  },
+  "openloop_replay_max_ctrl_diff": 0.0,
+  "openloop_replay_max_torque_diff_nm": 0.0,
+  "openloop_interaction_summary": {
+    "common_4cond_prefall_steps_1ms": 1746,
+    "common_4cond_prefall_duration_s": 1.746,
+    "zero_pad_used": false,
+    "zero_pad_start_rel_s": NaN,
+    "source_window_type": "steady_unfallen_2.010_to_4.020s",
+    "source_t0_s": 2.01,
+    "sync_rms_norm_mm": 170.3322055043502,
+    "sync_rms_xyz_mm": [
+      86.37188520875075,
+      132.94089867243957,
+      62.28703827945853
+    ],
+    "sync_peak_norm_mm": 575.3954021364987,
+    "sync_peak_time_rel_s": 1.741,
+    "sync_peak_vec_xyz_mm": [
+      -345.0867368831121,
+      373.25761202738073,
+      269.58072611150453
+    ],
+    "sync_end_common_norm_mm": 575.339308207447,
+    "sync_end_common_vec_xyz_mm": [
+      -345.06745934303405,
+      371.0291358709624,
+      272.5456813196902
+    ]
+  },
+  "video": null
+}

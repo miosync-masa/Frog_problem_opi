@@ -40,9 +40,9 @@
       "max_torque_diff_nm": 0.0,
       "zero_pad_used": true,
       "zero_pad_start_rel_s": 0.615,
-      "common_4cond_prefall_duration_s": 0.601,
-      "sync_peak_norm_mm": 0.010046987047156238,
-      "max_timeseries_formula_diff_mm": 0.0018569999999988596
+      "common_4cond_prefall_duration_s": 0.599,
+      "sync_peak_norm_mm": 0.019288732085270478,
+      "max_timeseries_formula_diff_mm": 0.0017250000000076302
     },
     {
       "test": "validation_checkpoint_selector_and_eval_seed_guard",

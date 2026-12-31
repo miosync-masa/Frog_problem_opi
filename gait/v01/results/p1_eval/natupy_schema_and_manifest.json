@@ -1,0 +1,679 @@
+{
+  "schema": {
+    "schema_id": "gait-v01-B0-natupy-coupling-v1",
+    "sampling_period_s": 0.001,
+    "sampling_frequency_hz": 1000.0,
+    "coordinate_frames": {
+      "world": {
+        "origin": "Floor surface origin (z = 0.0 m)",
+        "axes": {
+          "+x": "initial anterior/forward",
+          "+y": "initial left",
+          "+z": "vertical upward (opposite gravity)"
+        },
+        "gravity_mps2": [
+          0.0,
+          0.0,
+          -9.81
+        ]
+      },
+      "torso_local": {
+        "origin": "MuJoCo 'torso' body frame origin data.xpos[torso] (= qpos[0:3]). Left/right chest attachment origins sit at (+0.13, +0.105, 0.0) m and (+0.13, -0.105, 0.0) m in this frame.",
+        "axes": {
+          "+x": "thorax anterior",
+          "+y": "thorax left",
+          "+z": "thorax cranial/superior"
+        },
+        "rotation_convention": "Unit quaternion q = (w, x, y, z) represents body-to-reference active rotation: v_world = R(torso_quat_world_wxyz) @ v_torso_local."
+      },
+      "upper_arm_local": {
+        "origin": "Shoulder joint center data.xpos[{side}_upper_arm], fixed at (0.0, +0.17, +0.06) m (left) and (0.0, -0.17, +0.06) m (right) in torso_local.",
+        "rest_pose_note": "In B0 (Humanoid-v5), at q=0 the upper-arm capsule shaft (shoulder -> elbow) points along (+1, +1, -1)/sqrt(3) for left_upper_arm and (+1, -1, -1)/sqrt(3) for right_upper_arm (45 deg frontal abduction, 45 deg sagittal flexion). Both the body frame quaternion and the anatomical shoulder-to-elbow unit vector in torso_local are exported.",
+        "relative_quaternion_convention": "{side}_uarm_quat_torso_wxyz = conj(torso_quat_world_wxyz) * {side}_uarm_quat_world_wxyz, mapping upper-arm local vectors into torso_local: v_torso = R(uarm_quat_torso) @ v_uarm_local."
+      }
+    },
+    "fields": {
+      "time_s": {
+        "shape": [
+          "N"
+        ],
+        "unit": "s",
+        "frame": "scalar",
+        "description": "Simulation timestamp at each 1 ms physics substep"
+      },
+      "ctrl_step_idx": {
+        "shape": [
+          "N"
+        ],
+        "unit": "index",
+        "frame": "scalar",
+        "description": "0-indexed 15 ms control step index"
+      },
+      "torso_pos_world_m": {
+        "shape": [
+          "N",
+          3
+        ],
+        "unit": "m",
+        "frame": "world",
+        "description": "Thorax (torso) frame origin position x(t)"
+      },
+      "torso_com_world_m": {
+        "shape": [
+          "N",
+          3
+        ],
+        "unit": "m",
+        "frame": "world",
+        "description": "Thorax (torso) body center-of-mass position data.xipos[torso]"
+      },
+      "torso_quat_world_wxyz": {
+        "shape": [
+          "N",
+          4
+        ],
+        "unit": "1 (unitless quaternion w,x,y,z)",
+        "frame": "torso_local -> world",
+        "description": "Thorax orientation quaternion"
+      },
+      "torso_linvel_world_mps": {
+        "shape": [
+          "N",
+          3
+        ],
+        "unit": "m/s",
+        "frame": "world",
+        "description": "Thorax origin linear velocity dx/dt"
+      },
+      "torso_linacc_world_mps2": {
+        "shape": [
+          "N",
+          3
+        ],
+        "unit": "m/s^2",
+        "frame": "world",
+        "description": "Thorax origin kinematic linear acceleration d^2x/dt^2 (= qacc[0:3])"
+      },
+      "torso_linacc_local_mps2": {
+        "shape": [
+          "N",
+          3
+        ],
+        "unit": "m/s^2",
+        "frame": "torso_local",
+        "description": "Thorax origin kinematic linear acceleration expressed in torso_local: R_torso^T @ a_world"
+      },
+      "torso_proper_acc_local_mps2": {
+        "shape": [
+          "N",
+          3
+        ],
+        "unit": "m/s^2",
+        "frame": "torso_local",
+        "description": "Thorax origin proper (specific/IMU) acceleration R_torso^T @ (a_world - g_world); equals (0, 0, +9.81) m/s^2 at static upright rest"
+      },
+      "torso_angvel_local_rads": {
+        "shape": [
+          "N",
+          3
+        ],
+        "unit": "rad/s",
+        "frame": "torso_local",
+        "description": "Thorax angular velocity omega_local (= qvel[3:6])"
+      },
+      "torso_angvel_world_rads": {
+        "shape": [
+          "N",
+          3
+        ],
+        "unit": "rad/s",
+        "frame": "world",
+        "description": "Thorax angular velocity omega_world = R_torso @ omega_local"
+      },
+      "torso_angacc_local_rads2": {
+        "shape": [
+          "N",
+          3
+        ],
+        "unit": "rad/s^2",
+        "frame": "torso_local",
+        "description": "Thorax angular acceleration alpha_local = d(omega_local)/dt (= qacc[3:6])"
+      },
+      "torso_angacc_world_rads2": {
+        "shape": [
+          "N",
+          3
+        ],
+        "unit": "rad/s^2",
+        "frame": "world",
+        "description": "Thorax angular acceleration alpha_world = d(omega_world)/dt = R_torso @ alpha_local"
+      },
+      "left_uarm_pos_torso_m": {
+        "shape": [
+          "N",
+          3
+        ],
+        "unit": "m",
+        "frame": "torso_local",
+        "description": "Left shoulder (left_upper_arm origin) position in torso_local"
+      },
+      "right_uarm_pos_torso_m": {
+        "shape": [
+          "N",
+          3
+        ],
+        "unit": "m",
+        "frame": "torso_local",
+        "description": "Right shoulder (right_upper_arm origin) position in torso_local"
+      },
+      "left_uarm_quat_world_wxyz": {
+        "shape": [
+          "N",
+          4
+        ],
+        "unit": "1 (unitless quaternion w,x,y,z)",
+        "frame": "left_upper_arm -> world",
+        "description": "Left upper-arm orientation in world frame"
+      },
+      "right_uarm_quat_world_wxyz": {
+        "shape": [
+          "N",
+          4
+        ],
+        "unit": "1 (unitless quaternion w,x,y,z)",
+        "frame": "right_upper_arm -> world",
+        "description": "Right upper-arm orientation in world frame"
+      },
+      "left_uarm_quat_torso_wxyz": {
+        "shape": [
+          "N",
+          4
+        ],
+        "unit": "1 (unitless quaternion w,x,y,z)",
+        "frame": "left_upper_arm -> torso_local",
+        "description": "Left upper-arm orientation relative to torso_local"
+      },
+      "right_uarm_quat_torso_wxyz": {
+        "shape": [
+          "N",
+          4
+        ],
+        "unit": "1 (unitless quaternion w,x,y,z)",
+        "frame": "right_upper_arm -> torso_local",
+        "description": "Right upper-arm orientation relative to torso_local"
+      },
+      "left_uarm_shaft_torso_unit": {
+        "shape": [
+          "N",
+          3
+        ],
+        "unit": "1 (unit vector)",
+        "frame": "torso_local",
+        "description": "Left upper-arm anatomical unit vector (shoulder -> elbow) in torso_local"
+      },
+      "right_uarm_shaft_torso_unit": {
+        "shape": [
+          "N",
+          3
+        ],
+        "unit": "1 (unit vector)",
+        "frame": "torso_local",
+        "description": "Right upper-arm anatomical unit vector (shoulder -> elbow) in torso_local"
+      }
+    }
+  },
+  "regeneration_command": "python3 gait/v01/p1_evaluate.py",
+  "git_tracked_sample_1ms_csv": "results/p1_eval/natupy_sample_1ms_M4_steady_1s.csv",
+  "local_1ms_npz_archives": [
+    {
+      "filename": "natupy_1ms_seed0_M0_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4495297,
+      "sha256": "e7a11a3cbc06339e0ae6865559cb7211b5f3851014f6188c2c678379dbd97a1a",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 0,
+      "selected_update_idx": 1221,
+      "eval_condition": "M0",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed0_M1_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4495789,
+      "sha256": "ce5fd238fc6fb4de48420b063d43f64c88baa0b3336ae846f0626d94ecfb65e8",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 0,
+      "selected_update_idx": 1221,
+      "eval_condition": "M1",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed0_M2_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4490126,
+      "sha256": "cbeb6bdd80209802b332e83bc6d7a6515c112908526524b7da40421ffce34d33",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 0,
+      "selected_update_idx": 1221,
+      "eval_condition": "M2",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed0_M3_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4492474,
+      "sha256": "6228624c7af5fdf86e636fdb36b900c078c632c9b44c3d31707a2b4c3abb3082",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 0,
+      "selected_update_idx": 1221,
+      "eval_condition": "M3",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed0_M4_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4494358,
+      "sha256": "0c1bb28324f5c184aec6b417c2ee2cdfaa020bce681d80c031687084dd11b6dc",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 0,
+      "selected_update_idx": 1221,
+      "eval_condition": "M4",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed0_M5_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4491236,
+      "sha256": "bf14e8ee468055964a0e411bc5b33ec8a8e91738ba9db0835cd102c80645343a",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 0,
+      "selected_update_idx": 1221,
+      "eval_condition": "M5",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed1_M0_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4541970,
+      "sha256": "0fcbff0ae4983a6d21df1705bf32316dadc5679dabbb465c4da31d8e2728f3f5",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 1,
+      "selected_update_idx": 1200,
+      "eval_condition": "M0",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed1_M1_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4542642,
+      "sha256": "ed0a995e61d7c48d5e7cba0f75a10bda638a080da3f2c853d22d34cf1317dd7e",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 1,
+      "selected_update_idx": 1200,
+      "eval_condition": "M1",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed1_M2_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4540575,
+      "sha256": "3101261dfbfb2d70af058fc3e21718b0a26f0b9cda1b24fc3b34559cf5a3f20f",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 1,
+      "selected_update_idx": 1200,
+      "eval_condition": "M2",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed1_M3_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4544413,
+      "sha256": "bb1785e9a3c0e06406fd831db8a9364593ac976658ba9d3c43867834a99967f3",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 1,
+      "selected_update_idx": 1200,
+      "eval_condition": "M3",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed1_M4_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4541994,
+      "sha256": "e7b29d6d9df65dce330e5c381bdc7c543494444dd64df3789acf88db7d2873a1",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 1,
+      "selected_update_idx": 1200,
+      "eval_condition": "M4",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed1_M5_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4542921,
+      "sha256": "344ec741aa1054fb30a8eae0d6610885f5ad469e1ba8b8a188917932a0506863",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 1,
+      "selected_update_idx": 1200,
+      "eval_condition": "M5",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed2_M0_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4486799,
+      "sha256": "05b6e12fb5b0fc8e8a8cca6fbdd789298030a4f1754803a5fb22159f302b342c",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 2,
+      "selected_update_idx": 1221,
+      "eval_condition": "M0",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed2_M1_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4490782,
+      "sha256": "4c6ee4dabb2475eec008f05247c0170a8ee4515be0b987fe804585092ab23e8a",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 2,
+      "selected_update_idx": 1221,
+      "eval_condition": "M1",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed2_M2_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4490273,
+      "sha256": "5cd335dc21bd8edfe2eff34ff4e4cbe036ba6d2d9fae65255d6d97ea9539d293",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 2,
+      "selected_update_idx": 1221,
+      "eval_condition": "M2",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed2_M3_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4489895,
+      "sha256": "ed9d9196d3f808b56f27e42bebab8097a7ae6a100094d81ee51127426845a982",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 2,
+      "selected_update_idx": 1221,
+      "eval_condition": "M3",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed2_M4_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4485102,
+      "sha256": "247c8f8330ed64d4dad6b16862eceaaf789c4bdc574e2cf0a22678f0017caca8",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 2,
+      "selected_update_idx": 1221,
+      "eval_condition": "M4",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed2_M5_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4489578,
+      "sha256": "6d95ca927f8c4c45a7252d348e8783bf8c6aa8948124adc13b2d305dd9c48d32",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 2,
+      "selected_update_idx": 1221,
+      "eval_condition": "M5",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed3_M0_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4511280,
+      "sha256": "50760cda7291266b5105a89afba35de6b090a7bda270184da680a5818d5ef9e7",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 3,
+      "selected_update_idx": 1221,
+      "eval_condition": "M0",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed3_M1_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4510970,
+      "sha256": "14c4b8f41b77201fc3c4bdf7a630dec03cb44eb5273858a42aefc0eb5b9dea88",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 3,
+      "selected_update_idx": 1221,
+      "eval_condition": "M1",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed3_M2_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4512261,
+      "sha256": "114616938d827a2877a08d21aea912b1677aa778060dc11243eba6af855ca377",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 3,
+      "selected_update_idx": 1221,
+      "eval_condition": "M2",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed3_M3_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4511296,
+      "sha256": "6bd09a41f07980a94ff0180c33563f0d0d2c035b3ded6af757135792c477fd13",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 3,
+      "selected_update_idx": 1221,
+      "eval_condition": "M3",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed3_M4_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4508154,
+      "sha256": "0d57043ce8c3041c3aa087407cee2338769e3affd33d42ebab24d31d981aeec3",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 3,
+      "selected_update_idx": 1221,
+      "eval_condition": "M4",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed3_M5_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4514079,
+      "sha256": "bbb152b9d59111ef382f6a2597d10427eae37ba7fbbc8655d7c3619a7bb28dea",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 3,
+      "selected_update_idx": 1221,
+      "eval_condition": "M5",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed4_M0_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4513208,
+      "sha256": "80bbb6a832afb0fe05ebb9ffb75f55a36d9406536c6ec251b6398dd6c4ded982",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 4,
+      "selected_update_idx": 1221,
+      "eval_condition": "M0",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed4_M1_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4508253,
+      "sha256": "ce4bd4709e81c178809b9ca9140a1838ee314e5541582c6c8e19480436a70b89",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 4,
+      "selected_update_idx": 1221,
+      "eval_condition": "M1",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed4_M2_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4510625,
+      "sha256": "5457710a00d1b838a77129637a791e2fff4616cd3340b9510480cb490fde506d",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 4,
+      "selected_update_idx": 1221,
+      "eval_condition": "M2",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed4_M3_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4505427,
+      "sha256": "639ceb3632091bc3dae34a43a409211c883a693595aa58fc4e7b972bc1b98956",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 4,
+      "selected_update_idx": 1221,
+      "eval_condition": "M3",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed4_M4_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4511075,
+      "sha256": "8f95e859c15133472fcf9ed1f5e02b5599c9696d69f3fb4d5483dc457c553efc",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 4,
+      "selected_update_idx": 1221,
+      "eval_condition": "M4",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    },
+    {
+      "filename": "natupy_1ms_seed4_M5_eval100.npz",
+      "n_samples_1ms": 10005,
+      "duration_s": 10.004999999999894,
+      "size_bytes": 4508057,
+      "sha256": "12c912ea737b42fe5753a7468dc05b6d248698caac9391b50ac7862417a58de6",
+      "series_id": "gait-v01",
+      "base_id": "B0",
+      "train_seed": 4,
+      "selected_update_idx": 1221,
+      "eval_condition": "M5",
+      "eval_seed": 100,
+      "is_gait_candidate": false,
+      "survival_time_s": 10.004999999999999
+    }
+  ]
+}
