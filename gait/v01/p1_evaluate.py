@@ -46,6 +46,7 @@ from ppo_train import (
     RunningMeanStd,
     evaluate_frozen_policy_and_extract_openloop,
     load_atomic_checkpoint,
+    resolve_eval_body_context,
 )
 
 CONDITION_IDS: tuple[str, ...] = ("M0", "M1", "M2", "M3", "M4", "M5")
@@ -508,13 +509,23 @@ def run_full_p1_evaluation(
     results_root: Path = V01_DIR / "results",
     out_dir: Path = V01_DIR / "results" / "p1_eval",
     render_videos: bool = True,
+    checkpoint_dir_pattern: str = "p1_M1_seed{seed}",
+    body_spec: dict[str, Any] | None = None,
+    body_variant_id: str | None = None,
+    allow_body_transfer: bool = False,
 ) -> dict[str, Any]:
-    """Run complete P1 cross-condition evaluation across all trained M1 seeds and M0..M5."""
+    """Run complete P1 cross-condition evaluation across all trained seeds and M0..M5.
+
+    Enforces Strict body matching by default (auto-restoring the checkpoint's body variant and
+    rejecting explicit mismatches). Cross-body Transfer requires allow_body_transfer=True and
+    records immutable training-source and evaluation-target provenance separately.
+    """
     t0 = time.perf_counter()
     out_dir.mkdir(parents=True, exist_ok=True)
     natupy_npz_dir = out_dir / "natupy_1ms"
     natupy_npz_dir.mkdir(parents=True, exist_ok=True)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    cfg = load_config()
 
     all_ep_rows: list[dict[str, Any]] = []
     all_openloop_rows: list[dict[str, Any]] = []
@@ -525,29 +536,39 @@ def run_full_p1_evaluation(
 
     best_video_seed: int | None = None
     best_video_rate = -1.0
-    loaded_policies: dict[int, tuple[ActorCritic, RunningMeanStd, dict[str, Any]]] = {}
+    loaded_policies: dict[int, tuple[ActorCritic, RunningMeanStd, dict[str, Any], dict[str, Any]]] = {}
 
     for s_train in train_seeds:
-        seed_dir = results_root / f"p1_M1_seed{s_train}"
+        seed_dir = results_root / checkpoint_dir_pattern.format(seed=s_train)
         ckpt_path = seed_dir / "selected_checkpoint.pt"
         if not ckpt_path.exists():
             raise FileNotFoundError(
                 f"Missing selected checkpoint {ckpt_path} for training seed {s_train}."
             )
         model, obs_rms, ckpt_meta = load_atomic_checkpoint(ckpt_path, device, allow_smoke=False)
-        loaded_policies[int(s_train)] = (model, obs_rms, ckpt_meta)
-        selected_ckpt_records.append(
-            {
-                "train_seed": int(s_train),
-                "selected_update_idx": int(ckpt_meta["update_idx"]),
-                "selected_control_steps": int(ckpt_meta["control_steps"]),
-                "trained_condition": str(ckpt_meta["condition_id"]),
-            }
+        body_ctx = resolve_eval_body_context(
+            ckpt_meta,
+            requested_body_spec=body_spec,
+            requested_body_variant_id=body_variant_id,
+            allow_body_transfer=allow_body_transfer,
+            cfg=cfg,
         )
+        loaded_policies[int(s_train)] = (model, obs_rms, ckpt_meta, body_ctx)
+
+        eval_vid = body_ctx["eval_body_variant_id"]
+        eval_spec = body_ctx["eval_body_spec"]
+        eval_spec_json = body_ctx["eval_body_spec_json"]
+        eval_xml_hashes_by_cond: dict[str, str] = {}
 
         # 1. Closed-loop frozen-controller evaluation across M0..M5 with paired eval_seeds 100..109
         for cond_id in CONDITION_IDS:
-            env = SingleGaitEnv(condition_id=cond_id)
+            env = SingleGaitEnv(
+                condition_id=cond_id,
+                cfg=cfg,
+                body_spec=eval_spec,
+                body_variant_id=eval_vid,
+            )
+            eval_xml_hashes_by_cond[cond_id] = env.xml_sha256
             for s_eval in eval_seeds:
                 rec_natupy = int(s_eval) == int(eval_seeds[0])
                 tracker = EpisodeBiomechanicsTracker(env, record_natupy=rec_natupy)
@@ -569,9 +590,18 @@ def run_full_p1_evaluation(
                         extra_meta={
                             "series_id": "gait-v01",
                             "base_id": "B0",
+                            "body_eval_mode": body_ctx["body_eval_mode"],
                             "train_seed": int(s_train),
                             "selected_update_idx": int(ckpt_meta["update_idx"]),
+                            "train_condition": body_ctx["train_condition"],
+                            "train_body_variant_id": body_ctx["train_body_variant_id"],
+                            "train_body_spec_json": body_ctx["train_body_spec_json"],
+                            "train_body_provenance": body_ctx["train_body_provenance"],
+                            "train_xml_sha256": body_ctx["train_xml_sha256"],
                             "eval_condition": cond_id,
+                            "eval_body_variant_id": eval_vid,
+                            "eval_body_spec_json": eval_spec_json,
+                            "eval_xml_sha256": env.xml_sha256,
                             "eval_seed": int(s_eval),
                             "is_gait_candidate": bool(ep_m.is_gait_candidate),
                             "survival_time_s": float(ep_m.survival_time_s),
@@ -591,15 +621,42 @@ def run_full_p1_evaluation(
                 ep_row = {
                     "series_id": "gait-v01",
                     "base_id": "B0",
-                    "train_condition": "M1",
+                    "body_eval_mode": body_ctx["body_eval_mode"],
+                    "train_condition": body_ctx["train_condition"],
+                    "train_body_variant_id": body_ctx["train_body_variant_id"],
+                    "train_body_spec_json": body_ctx["train_body_spec_json"],
+                    "train_body_provenance": body_ctx["train_body_provenance"],
+                    "train_xml_sha256": body_ctx["train_xml_sha256"],
                     "train_seed": int(s_train),
                     "selected_update_idx": int(ckpt_meta["update_idx"]),
                     "eval_condition": cond_id,
+                    "eval_body_variant_id": eval_vid,
+                    "eval_body_spec_json": eval_spec_json,
+                    "eval_xml_sha256": env.xml_sha256,
                     "eval_seed": int(s_eval),
                     **dataclasses.asdict(ep_m),
                     **bio_summary,
                 }
                 all_ep_rows.append(ep_row)
+
+        selected_ckpt_records.append(
+            {
+                "train_seed": int(s_train),
+                "selected_update_idx": int(ckpt_meta["update_idx"]),
+                "selected_control_steps": int(ckpt_meta["control_steps"]),
+                "body_eval_mode": body_ctx["body_eval_mode"],
+                "allow_body_transfer": body_ctx["allow_body_transfer"],
+                "is_cross_body_transfer": body_ctx["is_cross_body_transfer"],
+                "trained_condition": body_ctx["train_condition"],
+                "train_body_variant_id": body_ctx["train_body_variant_id"],
+                "train_body_spec": body_ctx["train_body_spec"],
+                "train_body_provenance": body_ctx["train_body_provenance"],
+                "train_xml_sha256": body_ctx["train_xml_sha256"],
+                "eval_body_variant_id": eval_vid,
+                "eval_body_spec": eval_spec,
+                "eval_xml_sha256_by_condition": eval_xml_hashes_by_cond,
+            }
+        )
 
         m1_pass_rate = float(
             np.mean([r["is_gait_candidate"] for r in all_ep_rows if r["train_seed"] == s_train and r["eval_condition"] == "M1"])
@@ -616,6 +673,8 @@ def run_full_p1_evaluation(
             "M1",
             eval_seeds,
             prefer_steady_window=True,
+            body_spec=eval_spec,
+            body_variant_id=eval_vid,
         )
         rep = run_open_loop_torque_replay_detailed(
             seg["base_init_qpos_24"],
@@ -629,10 +688,31 @@ def run_full_p1_evaluation(
             zero_pad_used=seg["zero_pad_used"],
             zero_pad_start_rel_s=seg["zero_pad_start_rel_s"],
             zero_pad_start_abs_s=seg["zero_pad_start_abs_s"],
+            body_spec=eval_spec,
+            body_variant_id=eval_vid,
         )
         for r in rep["condition_rows"]:
-            all_openloop_rows.append({"train_seed": int(s_train), **r})
-        openloop_interactions.append({"train_seed": int(s_train), **rep["interaction_summary"]})
+            all_openloop_rows.append(
+                {
+                    "train_seed": int(s_train),
+                    "body_eval_mode": body_ctx["body_eval_mode"],
+                    "train_condition": body_ctx["train_condition"],
+                    "train_body_variant_id": body_ctx["train_body_variant_id"],
+                    "train_body_spec_json": body_ctx["train_body_spec_json"],
+                    "train_body_provenance": body_ctx["train_body_provenance"],
+                    "train_xml_sha256": body_ctx["train_xml_sha256"],
+                    **r,
+                }
+            )
+        openloop_interactions.append(
+            {
+                "train_seed": int(s_train),
+                "body_eval_mode": body_ctx["body_eval_mode"],
+                "train_body_variant_id": body_ctx["train_body_variant_id"],
+                "train_xml_sha256": body_ctx["train_xml_sha256"],
+                **rep["interaction_summary"],
+            }
+        )
         rep["pelvis_timeseries_df"].to_csv(
             out_dir / f"openloop_pelvis_1ms_seed{s_train}.csv", index=False
         )
@@ -899,7 +979,7 @@ def run_full_p1_evaluation(
     # 6. Render representative MP4 videos for M1 and M4 on best_video_seed (gitignored unless explicitly tracked)
     rendered_videos: list[dict[str, Any]] = []
     if render_videos and best_video_seed is not None:
-        v_model, v_rms, _ = loaded_policies[best_video_seed]
+        v_model, v_rms, _, v_bctx = loaded_policies[best_video_seed]
         for v_cond in ("M1", "M4"):
             mp4_p = out_dir / f"p1_rep_seed{best_video_seed}_{v_cond}_eval100.mp4"
             v_info = render_policy_video_mp4(
@@ -907,10 +987,20 @@ def run_full_p1_evaluation(
                 lambda ob, m=v_model, r=v_rms: m.act_deterministic(r.normalize(ob), device),
                 mp4_p,
                 seed_eval=int(eval_seeds[0]),
+                body_spec=v_bctx["eval_body_spec"],
+                body_variant_id=v_bctx["eval_body_variant_id"],
             )
             v_info["video_file"] = mp4_p.name
             v_info.pop("video_path", None)
-            rendered_videos.append({"train_seed": best_video_seed, "condition_id": v_cond, **v_info})
+            rendered_videos.append(
+                {
+                    "train_seed": best_video_seed,
+                    "condition_id": v_cond,
+                    "train_body_variant_id": v_bctx["train_body_variant_id"],
+                    "train_xml_sha256": v_bctx["train_xml_sha256"],
+                    **v_info,
+                }
+            )
 
     # 7. Write NatuPy schema & manifest JSON (strictly relative filenames, zero host paths)
     natupy_doc = {
@@ -929,6 +1019,7 @@ def run_full_p1_evaluation(
         "series_id": "gait-v01",
         "base_id": "B0",
         "experiment_phase": "P1_frozen_M1_controller_cross_condition_transfer",
+        "allow_body_transfer": bool(allow_body_transfer),
         "train_seeds": [int(s) for s in train_seeds],
         "validation_seeds_used_for_selection": list(VALIDATION_SEEDS),
         "final_eval_seeds": [int(s) for s in eval_seeds],
@@ -949,10 +1040,27 @@ def run_full_p1_evaluation(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Full P1 cross-condition evaluator (M0..M5)")
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4])
+    parser.add_argument("--eval-seeds", type=int, nargs="+", default=list(FINAL_EVAL_SEEDS))
+    parser.add_argument("--results-root", type=Path, default=V01_DIR / "results")
+    parser.add_argument("--out-dir", type=Path, default=V01_DIR / "results" / "p1_eval")
+    parser.add_argument("--checkpoint-dir-pattern", type=str, default="p1_M1_seed{seed}")
+    parser.add_argument("--body-variant-id", type=str, default=None)
+    parser.add_argument("--body-spec", type=json.loads, default=None)
+    parser.add_argument("--allow-body-transfer", action="store_true")
     parser.add_argument("--no-video", action="store_true")
     args = parser.parse_args()
 
-    res = run_full_p1_evaluation(train_seeds=args.seeds, render_videos=(not args.no_video))
+    res = run_full_p1_evaluation(
+        train_seeds=args.seeds,
+        eval_seeds=args.eval_seeds,
+        results_root=args.results_root,
+        out_dir=args.out_dir,
+        render_videos=(not args.no_video),
+        checkpoint_dir_pattern=args.checkpoint_dir_pattern,
+        body_spec=args.body_spec,
+        body_variant_id=args.body_variant_id,
+        allow_body_transfer=args.allow_body_transfer,
+    )
     print(
         f"[gait-v01 P1 eval] Completed {res['total_closed_loop_episodes']} closed-loop episodes + "
         f"{res['total_open_loop_runs']} open-loop runs in {res['wall_time_s']:.2f}s.",
@@ -962,3 +1070,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

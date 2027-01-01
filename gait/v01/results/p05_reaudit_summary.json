@@ -1,0 +1,154 @@
+{
+  "audit_phase": "P0.5_carbon_fixes_reaudit",
+  "verdict": "GO",
+  "elapsed_seconds": 111.98,
+  "environment_and_seeds": {
+    "python": "3.12.16",
+    "platform": "Linux-6.18.65-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "mujoco": "4.2.0",
+    "numpy": "2.6.0",
+    "torch": "2.16.0+cpu",
+    "random_drive_seed": 202605,
+    "trajectory_invariance_seed": 12345,
+    "parallel_bit_check_seed": 42,
+    "ppo_mini_smoke_seed": 0,
+    "validation_seeds": [
+      50,
+      51,
+      52,
+      53,
+      54
+    ],
+    "eval_test_seeds": [
+      100,
+      101
+    ]
+  },
+  "design_overlap_exclusion_count": 15,
+  "suite1_independence": {
+    "static_vs_dynamic_base_xml_exact_match": true,
+    "n_single_factor_compiled_checks": 78,
+    "max_unintended_compiled_diff": 0.0,
+    "five_family_commutativity_all_6_conditions": true,
+    "tendon_coupling_audit": {
+      "ntendon": 2,
+      "tendon_stiffness": [
+        0.0,
+        0.0
+      ],
+      "tendon_damping": [
+        0.0,
+        0.0
+      ],
+      "tendon_limited": [
+        false,
+        false
+      ]
+    }
+  },
+  "suites2_4_24conditions_and_dynamic": {
+    "n_conditions_verified": 24,
+    "all_grounded_floor_contact_confirmed": true,
+    "all_zero_input_2000steps_clean": true,
+    "all_random_750phys_clean": true,
+    "all_random_750ctrl_clean": true,
+    "parallel_axis_inertia_shift_wide_minus_baseline_kgm2": {
+      "dIxx": 0.03619381,
+      "dIyy": 0.0,
+      "dIzz": 0.0361938
+    },
+    "max_preload_residual_n": 4.440892098500626e-15,
+    "all_t0_initial_penetrations_zero": true
+  },
+  "suite3_rom_reachability_rows": 32,
+  "suite5_p1_integration": {
+    "b0_none_and_empty_dict_xml_and_trajectory_bit_exact": true,
+    "parallel_bit_exactness_4_variants_M4": {
+      "baseline": {
+        "condition_id": "M4",
+        "body_variant_id": "baseline",
+        "body_spec": {},
+        "xml_sha256": "e6a62cebcc6225fb9336a4ccfaa7ef79cf0dbd46c64d7c1bd9e6985fb54d755e",
+        "num_envs": 8,
+        "n_workers": 2,
+        "n_ctrl_steps": 40,
+        "n_physics_steps_per_env": 600,
+        "max_obs_diff": 0.0,
+        "max_rew_diff": 0.0,
+        "max_qpos_diff": 0.0,
+        "max_qvel_diff": 0.0,
+        "bit_exact": true
+      },
+      "wide": {
+        "condition_id": "M4",
+        "body_variant_id": "wide",
+        "body_spec": {
+          "hip_width_m": 0.22
+        },
+        "xml_sha256": "4c4f0f60d3cb2d4f522df7a2b138e908297b091d477eed732577485c699cfea3",
+        "num_envs": 8,
+        "n_workers": 2,
+        "n_ctrl_steps": 40,
+        "n_physics_steps_per_env": 600,
+        "max_obs_diff": 0.0,
+        "max_rew_diff": 0.0,
+        "max_qpos_diff": 0.0,
+        "max_qvel_diff": 0.0,
+        "bit_exact": true
+      },
+      "rom": {
+        "condition_id": "M4",
+        "body_variant_id": "rom",
+        "body_spec": {
+          "hip_x": {
+            "range_deg": [
+              -25.0,
+              10.0
+            ]
+          }
+        },
+        "xml_sha256": "4fe5f8ef25c388e7f06142e699cd93986cd945f4793a5eb06186294681e64e2e",
+        "num_envs": 8,
+        "n_workers": 2,
+        "n_ctrl_steps": 40,
+        "n_physics_steps_per_env": 600,
+        "max_obs_diff": 0.0,
+        "max_rew_diff": 0.0,
+        "max_qpos_diff": 0.0,
+        "max_qvel_diff": 0.0,
+        "bit_exact": true
+      },
+      "both": {
+        "condition_id": "M4",
+        "body_variant_id": "both",
+        "body_spec": {
+          "hip_width_m": 0.22,
+          "hip_x": {
+            "range_deg": [
+              -25.0,
+              10.0
+            ]
+          }
+        },
+        "xml_sha256": "4fcd68e250c0708cc1d9bf39a9b3f2182c06fe048378faa534d2d942d90298ff",
+        "num_envs": 8,
+        "n_workers": 2,
+        "n_ctrl_steps": 40,
+        "n_physics_steps_per_env": 600,
+        "max_obs_diff": 0.0,
+        "max_rew_diff": 0.0,
+        "max_qpos_diff": 0.0,
+        "max_qvel_diff": 0.0,
+        "bit_exact": true
+      }
+    },
+    "mini_ppo_both_end_to_end_verified": true,
+    "mini_ppo_train_xml_sha256": "82dc6f3eee5b0ed632672725640f8f0de736a56c9d2f4cfdf1ba92376c89dd76",
+    "strict_auto_restore_cross_M0_M5_verified": true,
+    "strict_mismatch_rejection_verified": true,
+    "explicit_transfer_pathway_verified_source_untouched": true,
+    "synthetic_legacy_b0_checkpoint_verified": true,
+    "existing_p1_seed0_legacy_checkpoint_readonly_verified": true
+  }
+}

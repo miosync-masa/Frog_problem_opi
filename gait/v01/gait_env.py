@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import math
 import multiprocessing as mp
 import os
@@ -13,6 +14,15 @@ import mujoco
 import numpy as np
 import pandas as pd
 
+from body_variants import (
+    P1_RESET_KNEE_DEG,
+    UPRIGHT_TOUCHDOWN_ROOT_Z_M,
+    canonical_body_spec_json,
+    check as check_body_variant_xml,
+    is_pose_penetration_free,
+    resolve_body_variant,
+    variant as apply_body_variant,
+)
 from generate_models import V01_DIR, build_condition_xml, load_config
 from observables import (
     BASE_ACTUATOR_NAMES,
@@ -26,10 +36,41 @@ from observables import (
     compute_torso_tilt_rad,
 )
 
-UPRIGHT_TOUCHDOWN_ROOT_Z_M: float = 1.293
 MAX_EPISODE_CTRL_STEPS: int = 667  # 667 * 0.015 s = 10.005 s
 TRANSIENT_CTRL_STEPS: int = 134    # 134 * 0.015 s = 2.010 s
 ACTION_SCALE: float = 0.4
+
+
+def build_body_condition_xml(
+    condition_id: str,
+    cfg: dict[str, Any] | None = None,
+    *,
+    timestep_s: float | None = None,
+    chest_arm_contact: bool = False,
+    glute_thigh_contact: bool = False,
+    body_spec: dict[str, Any] | None = None,
+    body_variant_id: str | None = None,
+    run_initial_check: bool = True,
+) -> tuple[str, str, dict[str, Any], str]:
+    """Build condition XML and apply body_variants.variant() once before compilation when non-empty.
+
+    For unspecified/empty body_spec, returns the exact unmodified build_condition_xml() string.
+    For non-standard body variants, applies variant() once and runs Requirement A's initial check.
+    """
+    resolved_vid, norm_spec = resolve_body_variant(body_spec, body_variant_id)
+    xml_str = build_condition_xml(
+        condition_id,
+        cfg,
+        timestep_s=timestep_s,
+        chest_arm_contact=chest_arm_contact,
+        glute_thigh_contact=glute_thigh_contact,
+    )
+    if norm_spec:
+        xml_str = apply_body_variant(xml_str, norm_spec)
+        if run_initial_check:
+            check_body_variant_xml(xml_str, condition_id=condition_id, spec=norm_spec)
+    xml_sha256 = hashlib.sha256(xml_str.encode("utf-8")).hexdigest()
+    return xml_str, resolved_vid, norm_spec, xml_sha256
 
 
 @dataclass
@@ -100,6 +141,9 @@ class SingleGaitEnv:
         *,
         chest_arm_contact: bool = False,
         glute_thigh_contact: bool = False,
+        body_spec: dict[str, Any] | None = None,
+        body_variant_id: str | None = None,
+        _skip_initial_variant_check: bool = False,
     ) -> None:
         self.cfg = load_config() if cfg is None else cfg
         self.condition_id = condition_id
@@ -108,13 +152,25 @@ class SingleGaitEnv:
         self.dt_ctrl = self.dt_phys * self.frame_skip
         assert abs(self.dt_ctrl - float(self.cfg["control_and_logging"]["control_period_s"])) < 1e-12
 
-        xml_str = build_condition_xml(
+        xml_str, resolved_vid, norm_spec, xml_sha256 = build_body_condition_xml(
             condition_id,
             self.cfg,
             timestep_s=self.dt_phys,
             chest_arm_contact=chest_arm_contact,
             glute_thigh_contact=glute_thigh_contact,
+            body_spec=body_spec,
+            body_variant_id=body_variant_id,
+            run_initial_check=(not _skip_initial_variant_check),
         )
+        self.body_variant_id: str = resolved_vid
+        self.body_spec: dict[str, Any] = norm_spec
+        self.body_spec_json: str = canonical_body_spec_json(norm_spec)
+        self.xml_gen_settings: dict[str, Any] = {
+            "timestep_s": float(self.dt_phys),
+            "chest_arm_contact": bool(chest_arm_contact),
+            "glute_thigh_contact": bool(glute_thigh_contact),
+        }
+        self.xml_sha256: str = xml_sha256
         self.model = mujoco.MjModel.from_xml_string(xml_str)
         self.data = mujoco.MjData(self.model)
         self._jacp_buf = np.zeros((3, self.model.nv), dtype=np.float64)
@@ -195,35 +251,7 @@ class SingleGaitEnv:
         dqvel_base = rng.uniform(-0.01, 0.01, size=6 + len(BASE_HINGE_JOINT_NAMES))
         return dq_hinge, dqvel_base
 
-    def reset(
-        self,
-        *,
-        seed: int | None = None,
-        rng: np.random.Generator | None = None,
-        perturbation: tuple[np.ndarray, np.ndarray] | None = None,
-    ) -> np.ndarray:
-        if perturbation is None:
-            if rng is None:
-                rng = np.random.default_rng(seed)
-            dq_hinge, dqvel_base = self.sample_perturbation(rng)
-        else:
-            dq_hinge, dqvel_base = perturbation
-
-        mujoco.mj_resetData(self.model, self.data)
-        self.data.qpos[2] = UPRIGHT_TOUCHDOWN_ROOT_Z_M
-        # Keep knees slightly flexed inside [-160, -2] deg limit at [-2.6 deg, -2.0 deg] before noise
-        for k_adr in self.knee_qpos_adrs:
-            self.data.qpos[k_adr] = math.radians(-2.5)
-
-        for adr, dq in zip(self.hinge_qpos_adrs, dq_hinge):
-            self.data.qpos[adr] += float(dq)
-        for k_adr in self.knee_qpos_adrs:
-            self.data.qpos[k_adr] = min(float(self.data.qpos[k_adr]), math.radians(-2.0))
-
-        self.data.qvel[self.iface.qvel_indices] = dqvel_base
-        # Movable slide joints remain strictly at q_slide = 0, qvel_slide = 0 (upright preload equilibrium)
-        mujoco.mj_forward(self.model, self.data)
-
+    def _reset_episode_accumulators(self) -> np.ndarray:
         self.prev_action.fill(0.0)
         self.contact_rec = PhysicsStepContactRecorder.for_model(self.model)
         self.ctrl_step_count = 0
@@ -245,6 +273,117 @@ class SingleGaitEnv:
         self._vx_sum = 0.0
 
         return self.iface.extract_obs(self.data, prev_action=self.prev_action)
+
+    def reset_direct_joint_pose(
+        self,
+        hinge_angles_rad: dict[str, float] | np.ndarray,
+        *,
+        root_z_m: float = UPRIGHT_TOUCHDOWN_ROOT_Z_M,
+        dqvel_base: np.ndarray | None = None,
+        expect_floor_contact: bool = True,
+    ) -> np.ndarray:
+        """Directly initialize hinge angles while strictly excluding penetrating poses."""
+        mujoco.mj_resetData(self.model, self.data)
+        self.data.qpos[2] = float(root_z_m)
+        for k_adr in self.knee_qpos_adrs:
+            self.data.qpos[k_adr] = math.radians(P1_RESET_KNEE_DEG)
+
+        if isinstance(hinge_angles_rad, dict):
+            unknown = set(hinge_angles_rad) - set(BASE_HINGE_JOINT_NAMES)
+            if unknown:
+                raise ValueError(f"Unknown B0 hinge joint names: {sorted(unknown)}")
+            for jn, adr in zip(BASE_HINGE_JOINT_NAMES, self.hinge_qpos_adrs):
+                if jn in hinge_angles_rad:
+                    self.data.qpos[adr] = float(hinge_angles_rad[jn])
+        else:
+            arr = np.asarray(hinge_angles_rad, dtype=np.float64)
+            if arr.shape != (len(BASE_HINGE_JOINT_NAMES),):
+                raise ValueError(f"Expected 17 hinge angles, got shape {arr.shape}")
+            for adr, val in zip(self.hinge_qpos_adrs, arr):
+                self.data.qpos[adr] = float(val)
+
+        if dqvel_base is not None:
+            self.data.qvel[self.iface.qvel_indices] = np.asarray(dqvel_base, dtype=np.float64)
+        mujoco.mj_forward(self.model, self.data)
+
+        ok, scan = is_pose_penetration_free(
+            self.model,
+            self.data,
+            pose_name="direct_joint_init",
+            condition_id=self.condition_id,
+            expect_floor_contact=expect_floor_contact,
+        )
+        if not ok:
+            violations = scan["body_violations"] + scan["active_contact_violations"] + scan["floor_violations"]
+            v = min(violations, key=lambda item: item["dist_m"])
+            raise ValueError(
+                f"Rejected penetrating direct initialization ({self.condition_id} / {self.body_variant_id}): "
+                f"{v['pair']} {v['dist_m']:.6f} m"
+            )
+        return self._reset_episode_accumulators()
+
+    def reset(
+        self,
+        *,
+        seed: int | None = None,
+        rng: np.random.Generator | None = None,
+        perturbation: tuple[np.ndarray, np.ndarray] | None = None,
+        reject_penetrating_pose: bool = True,
+        max_resample_attempts: int = 32,
+    ) -> np.ndarray:
+        local_rng = rng
+        if perturbation is None and local_rng is None:
+            local_rng = np.random.default_rng(seed)
+
+        attempts = 1 if (perturbation is not None or not self.body_spec or not reject_penetrating_pose) else max_resample_attempts
+        last_scan: dict[str, Any] | None = None
+
+        for attempt in range(attempts):
+            if perturbation is None:
+                assert local_rng is not None
+                dq_hinge, dqvel_base = self.sample_perturbation(local_rng)
+            else:
+                dq_hinge, dqvel_base = perturbation
+
+            mujoco.mj_resetData(self.model, self.data)
+            self.data.qpos[2] = UPRIGHT_TOUCHDOWN_ROOT_Z_M
+            # Keep knees slightly flexed inside [-160, -2] deg limit at [-2.6 deg, -2.0 deg] before noise
+            for k_adr in self.knee_qpos_adrs:
+                self.data.qpos[k_adr] = math.radians(P1_RESET_KNEE_DEG)
+
+            for adr, dq in zip(self.hinge_qpos_adrs, dq_hinge):
+                self.data.qpos[adr] += float(dq)
+            for k_adr in self.knee_qpos_adrs:
+                self.data.qpos[k_adr] = min(float(self.data.qpos[k_adr]), math.radians(-2.0))
+
+            self.data.qvel[self.iface.qvel_indices] = dqvel_base
+            # Movable slide joints remain strictly at q_slide = 0, qvel_slide = 0 (upright preload equilibrium)
+            mujoco.mj_forward(self.model, self.data)
+
+            if reject_penetrating_pose and (perturbation is not None or bool(self.body_spec)):
+                ok, last_scan = is_pose_penetration_free(
+                    self.model,
+                    self.data,
+                    pose_name="reset_init",
+                    condition_id=self.condition_id,
+                    expect_floor_contact=True,
+                )
+                if not ok:
+                    if perturbation is not None or attempt == attempts - 1:
+                        violations = (
+                            last_scan["body_violations"]
+                            + last_scan["active_contact_violations"]
+                            + last_scan["floor_violations"]
+                        )
+                        v = min(violations, key=lambda item: item["dist_m"])
+                        raise ValueError(
+                            f"Rejected penetrating reset pose ({self.condition_id} / {self.body_variant_id}): "
+                            f"{v['pair']} {v['dist_m']:.6f} m"
+                        )
+                    continue
+            break
+
+        return self._reset_episode_accumulators()
 
     def step(
         self,
@@ -563,9 +702,24 @@ def _vec_worker_loop(
     env_indices: list[int],
     base_seed: int,
     auto_reset: bool,
+    body_spec: dict[str, Any] | None = None,
+    body_variant_id: str | None = None,
+    chest_arm_contact: bool = False,
+    glute_thigh_contact: bool = False,
 ) -> None:
     cfg = load_config()
-    envs = [SingleGaitEnv(condition_id=condition_id, cfg=cfg) for _ in env_indices]
+    envs = [
+        SingleGaitEnv(
+            condition_id=condition_id,
+            cfg=cfg,
+            chest_arm_contact=chest_arm_contact,
+            glute_thigh_contact=glute_thigh_contact,
+            body_spec=body_spec,
+            body_variant_id=body_variant_id,
+            _skip_initial_variant_check=True,
+        )
+        for _ in env_indices
+    ]
     rngs = [
         np.random.default_rng(np.random.SeedSequence([base_seed, env_idx]))
         for env_idx in env_indices
@@ -626,12 +780,35 @@ class ParallelGaitVecEnv:
         n_workers: int = 8,
         base_seed: int = 0,
         auto_reset: bool = True,
+        *,
+        body_spec: dict[str, Any] | None = None,
+        body_variant_id: str | None = None,
+        chest_arm_contact: bool = False,
+        glute_thigh_contact: bool = False,
     ) -> None:
         self.condition_id = condition_id
         self.num_envs = num_envs
         self.n_workers = min(max(1, n_workers), num_envs)
         self.obs_dim = 62
         self.act_dim = 17
+
+        # Validate & run Requirement A initial check once in parent before spawning worker processes
+        cfg = load_config()
+        dt_phys = float(cfg["control_and_logging"]["physics_timestep_s"])
+        _, resolved_vid, norm_spec, xml_sha256 = build_body_condition_xml(
+            condition_id,
+            cfg,
+            timestep_s=dt_phys,
+            chest_arm_contact=chest_arm_contact,
+            glute_thigh_contact=glute_thigh_contact,
+            body_spec=body_spec,
+            body_variant_id=body_variant_id,
+            run_initial_check=True,
+        )
+        self.body_variant_id: str = resolved_vid
+        self.body_spec: dict[str, Any] = norm_spec
+        self.body_spec_json: str = canonical_body_spec_json(norm_spec)
+        self.xml_sha256: str = xml_sha256
 
         import sys
         main_file = getattr(sys.modules.get("__main__"), "__file__", None)
@@ -654,7 +831,17 @@ class ParallelGaitVecEnv:
             parent_conn, child_conn = ctx.Pipe()
             proc = ctx.Process(
                 target=_vec_worker_loop,
-                args=(child_conn, condition_id, chunk, base_seed, auto_reset),
+                args=(
+                    child_conn,
+                    condition_id,
+                    chunk,
+                    base_seed,
+                    auto_reset,
+                    self.body_spec,
+                    self.body_variant_id,
+                    chest_arm_contact,
+                    glute_thigh_contact,
+                ),
                 daemon=True,
             )
             proc.start()
@@ -725,10 +912,23 @@ def verify_parallel_bit_exactness(
     n_workers: int = 4,
     n_ctrl_steps: int = 100,
     base_seed: int = 0,
-) -> dict[str, float | int | bool]:
+    *,
+    body_spec: dict[str, Any] | None = None,
+    body_variant_id: str | None = None,
+) -> dict[str, Any]:
     """Empirically verify bit-exact agreement (0.0 diff) between parallel worker rollout and serial mj_step."""
     cfg = load_config()
-    serial_envs = [SingleGaitEnv(condition_id=condition_id, cfg=cfg) for _ in range(num_envs)]
+    resolved_vid, norm_spec = resolve_body_variant(body_spec, body_variant_id)
+    serial_envs = [
+        SingleGaitEnv(
+            condition_id=condition_id,
+            cfg=cfg,
+            body_spec=norm_spec,
+            body_variant_id=resolved_vid,
+            _skip_initial_variant_check=(idx > 0),
+        )
+        for idx in range(num_envs)
+    ]
     serial_rngs = [
         np.random.default_rng(np.random.SeedSequence([base_seed, idx]))
         for idx in range(num_envs)
@@ -740,6 +940,8 @@ def verify_parallel_bit_exactness(
         n_workers=n_workers,
         base_seed=base_seed,
         auto_reset=True,
+        body_spec=norm_spec,
+        body_variant_id=resolved_vid,
     )
     try:
         obs_vec = vec_env.reset()
@@ -787,6 +989,9 @@ def verify_parallel_bit_exactness(
     )
     return {
         "condition_id": condition_id,
+        "body_variant_id": resolved_vid,
+        "body_spec": norm_spec,
+        "xml_sha256": serial_envs[0].xml_sha256,
         "num_envs": num_envs,
         "n_workers": n_workers,
         "n_ctrl_steps": n_ctrl_steps,
@@ -812,6 +1017,8 @@ def run_open_loop_torque_replay_detailed(
     zero_pad_used: bool = False,
     zero_pad_start_rel_s: float = math.nan,
     zero_pad_start_abs_s: float = math.nan,
+    body_spec: dict[str, Any] | None = None,
+    body_variant_id: str | None = None,
 ) -> dict[str, Any]:
     """Replay identical 134 control steps (2.010 s = 2,010 physics steps) across conditions.
 
@@ -825,11 +1032,18 @@ def run_open_loop_torque_replay_detailed(
     (never from differences of unsynchronized per-condition scalar maxima).
     """
     cfg = load_config()
+    resolved_vid, norm_spec = resolve_body_variant(body_spec, body_variant_id)
+    norm_spec_json = canonical_body_spec_json(norm_spec)
     n_steps = int(ctrl_sequence_134x17.shape[0])
     assert n_steps == TRANSIENT_CTRL_STEPS, f"Expected 134 control steps (2.010 s), got {n_steps}"
 
-    def _simulate_open_loop(cond_id: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, int, float]:
-        env = SingleGaitEnv(condition_id=cond_id, cfg=cfg)
+    def _simulate_open_loop(cond_id: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, int, float, str]:
+        env = SingleGaitEnv(
+            condition_id=cond_id,
+            cfg=cfg,
+            body_spec=norm_spec,
+            body_variant_id=resolved_vid,
+        )
         mujoco.mj_resetData(env.model, env.data)
         # Copy identical B0 base qpos (root 7 + 17 hinges) and qvel (root 6 + 17 hinges)
         env.data.qpos[:7] = base_init_qpos_24[:7]
@@ -865,13 +1079,13 @@ def run_open_loop_torque_replay_detailed(
                         unfallen_steps = sub_idx  # number of strictly pre-fall 1ms steps
                 sub_idx += 1
 
-        return ctrl_hist, tau_hist, pelvis_traj, unfallen_steps, float(env.dt_phys)
+        return ctrl_hist, tau_hist, pelvis_traj, unfallen_steps, float(env.dt_phys), env.xml_sha256
 
     all_cids = list(dict.fromkeys(["M1", *condition_ids]))
-    sim_cache: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray, int, float]] = {
+    sim_cache: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray, int, float, str]] = {
         cid: _simulate_open_loop(cid) for cid in all_cids
     }
-    ref_ctrl, ref_tau, ref_pelvis, ref_unfallen_steps, dt_phys = sim_cache["M1"]
+    ref_ctrl, ref_tau, ref_pelvis, ref_unfallen_steps, dt_phys, _ = sim_cache["M1"]
     total_sub = int(ref_pelvis.shape[0])
 
     quad_cids = [c for c in ("M1", "M2", "M3", "M4") if c in sim_cache]
@@ -891,7 +1105,7 @@ def run_open_loop_torque_replay_detailed(
 
     rows: list[dict[str, Any]] = []
     for cid in condition_ids:
-        c_hist, t_hist, p_traj, unfallen_steps, _ = sim_cache[cid]
+        c_hist, t_hist, p_traj, unfallen_steps, _, cond_xml_sha = sim_cache[cid]
         max_ctrl_diff = float(np.max(np.abs(c_hist - ref_ctrl)))
         max_tau_diff = float(np.max(np.abs(t_hist - ref_tau)))
         diff_norms_mm = np.linalg.norm(p_traj - ref_pelvis, axis=1) * 1000.0
@@ -905,6 +1119,9 @@ def run_open_loop_torque_replay_detailed(
         rows.append(
             {
                 "condition_id": cid,
+                "eval_body_variant_id": resolved_vid,
+                "eval_body_spec_json": norm_spec_json,
+                "eval_xml_sha256": cond_xml_sha,
                 "source_eval_seed": int(source_eval_seed),
                 "source_window_type": source_window_type,
                 "source_t0_s": float(source_t0_s),
@@ -974,6 +1191,8 @@ def run_open_loop_torque_replay_detailed(
             sub_norm = delta_norm_mm[:common_4_steps]
             pk_idx = int(np.argmax(sub_norm))
             interaction_summary = {
+                "eval_body_variant_id": resolved_vid,
+                "eval_body_spec_json": norm_spec_json,
                 "common_4cond_prefall_steps_1ms": int(common_4_steps),
                 "common_4cond_prefall_duration_s": float(common_4_dur_s),
                 "zero_pad_used": bool(zero_pad_used),
@@ -990,6 +1209,8 @@ def run_open_loop_torque_replay_detailed(
             }
         else:
             interaction_summary = {
+                "eval_body_variant_id": resolved_vid,
+                "eval_body_spec_json": norm_spec_json,
                 "common_4cond_prefall_steps_1ms": 0,
                 "common_4cond_prefall_duration_s": 0.0,
                 "zero_pad_used": bool(zero_pad_used),
@@ -1005,7 +1226,12 @@ def run_open_loop_torque_replay_detailed(
                 "sync_end_common_vec_xyz_mm": [math.nan, math.nan, math.nan],
             }
     else:
-        interaction_summary = {"common_4cond_prefall_steps_1ms": 0, "sync_rms_norm_mm": math.nan}
+        interaction_summary = {
+            "eval_body_variant_id": resolved_vid,
+            "eval_body_spec_json": norm_spec_json,
+            "common_4cond_prefall_steps_1ms": 0,
+            "sync_rms_norm_mm": math.nan,
+        }
 
     return {
         "condition_rows": rows,
@@ -1041,13 +1267,19 @@ def render_policy_video_mp4(
     render_every_n_ctrl: int = 2,
     width: int = 640,
     height: int = 480,
+    body_spec: dict[str, Any] | None = None,
+    body_variant_id: str | None = None,
 ) -> dict[str, Any]:
     """Render deterministic evaluation rollout to H.264 MP4 via headless MuJoCo EGL + PyAV."""
     os.environ.setdefault("MUJOCO_GL", "egl")
     import shutil
     import subprocess
 
-    env = SingleGaitEnv(condition_id=condition_id)
+    env = SingleGaitEnv(
+        condition_id=condition_id,
+        body_spec=body_spec,
+        body_variant_id=body_variant_id,
+    )
     rng = np.random.default_rng(seed_eval)
     obs = env.reset(rng=rng)
 
@@ -1129,9 +1361,13 @@ def render_policy_video_mp4(
     ep_m: GaitEpisodeMetrics | None = last_info.get("episode_metrics")
     return {
         "video_path": str(out_mp4_path),
+        "body_variant_id": env.body_variant_id,
+        "body_spec_json": env.body_spec_json,
+        "eval_xml_sha256": env.xml_sha256,
         "n_frames": len(frames),
         "fps": fps,
         "survival_time_s": ep_m.survival_time_s if ep_m else env.ctrl_step_count * env.dt_ctrl,
         "forward_distance_m": ep_m.forward_distance_m if ep_m else 0.0,
         "termination_reason": ep_m.termination_reason if ep_m else "unknown",
     }
+
