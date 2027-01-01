@@ -1,0 +1,39 @@
+{
+  "provenance_tier": "D",
+  "controlled_density_kg_m3": 1000.0647,
+  "controlled_total_mass_kg": 1.0396885018338051,
+  "mass_max_deviation_kg": 0.0,
+  "wall_time_s": 190.33522489199822,
+  "series": {
+    "fixed_muscle": {
+      "sign_reversal_ratios_total_fz": [
+        1.0
+      ],
+      "sign_reversal_ratios_pelvis_fz": [
+        1.0
+      ],
+      "min_rel_diff_total_fz_pct": -10.443606147678695,
+      "max_rel_diff_total_fz_pct": 15.264982766519456,
+      "ratio_0p1_rel_diff_total_fz_pct": -10.443606147678695,
+      "ratio_1p0_rel_diff_total_fz_pct": -2.6598412047300625e-11,
+      "ratio_10p0_rel_diff_total_fz_pct": 15.264982766519456,
+      "ratio_0p1_decay_uf_us": 0.7302224803202811,
+      "ratio_10p0_decay_uf_us": 0.15464309198155443
+    },
+    "fixed_fat": {
+      "sign_reversal_ratios_total_fz": [
+        1.0
+      ],
+      "sign_reversal_ratios_pelvis_fz": [
+        1.0
+      ],
+      "min_rel_diff_total_fz_pct": -5.039594561601183,
+      "max_rel_diff_total_fz_pct": 3.5958876589608626,
+      "ratio_0p1_rel_diff_total_fz_pct": -5.039594561601183,
+      "ratio_1p0_rel_diff_total_fz_pct": -2.6598412047300625e-11,
+      "ratio_10p0_rel_diff_total_fz_pct": 2.7650290773004147,
+      "ratio_0p1_decay_uf_us": 0.6680057632802484,
+      "ratio_10p0_decay_uf_us": 0.22520376976957443
+    }
+  }
+}

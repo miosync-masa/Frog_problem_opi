@@ -140,3 +140,74 @@ experiments:
     primary_band_hz: [0.5, 15.0]
     p1_extended_band_hz: [15.0, 30.0]
     p1_diagnostic_upper_hz: 40.0
+
+# =============================================================================
+# Stage 2 Additive Configuration (Preserves all Stage 1 keys untouched)
+# =============================================================================
+stage2:
+  stiffness_ratio_sensitivity:
+    provenance_tier: "D"
+    ratios_mu_fat_over_mu_muscle: [0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0]
+    fixed_reference_modulus_pa: 2000.0
+    controlled_uniform_density_kg_m3: 1000.0647
+    poisson_ratio: 0.495
+    eta_visco_s: 0.012
+
+  l2_l3_materials:
+    # NOTE (§11.2): Bulk fat uses pure subcutaneous adipose (650 Pa, Cat B) so explicit
+    # skin membrane stiffness is NEVER double-counted with SetA's lumped S/F compound!
+    poisson_ratio: 0.495
+    muscle_matrix:
+      density_kg_m3: 1060.0
+      mu_passive_pa: 881.0              # Then et al. 2012 in vivo GMax passive cross-fiber (Cat A)
+      eta_visco_s: 0.012
+    pure_adipose:
+      density_kg_m3: 930.0
+      mu_passive_pa: 650.0              # Sommer et al. 2013 / Alkhouli et al. 2013 pure adipose (Cat B)
+      eta_visco_s: 0.016
+    deep_fascia_membrane:
+      thickness_m: 0.0010               # 1.0 mm gluteal fascia / fascia lata (Stecco et al. 2011, 2013, Cat B)
+      mu_membrane_pa: 45000.0           # 45 kPa in-plane shear modulus
+      k_fiber_tension_pa: 250000.0      # 250 kPa tension-only collagen tract reinforcement along 38 deg
+      density_kg_m3: 1100.0
+    skin_membrane:
+      thickness_m: 0.0018               # 1.8 mm human dermis (Ni Annaidh et al. 2012, Cat B)
+      mu_membrane_pa: 22000.0           # 22 kPa low-strain dermal toe shear modulus
+      k_fiber_tension_pa: 0.0
+      density_kg_m3: 1100.0
+    sliding_interface:
+      k_normal_pa_per_m: 2.0e+7         # Normal non-penetration / adhesion stiffness [Pa/m]
+      k_tangent_tied_pa_per_m: 5.0e+7   # Bonded control L2_Tied [Pa/m] (<0.01 mm micro-compliance)
+      k_tangent_slip_pa_per_m: 3.5e+4   # Physiological hyaluronan gliding L2_Slip / L3 [Pa/m]
+      eta_visco_s: 0.015
+    l3_muscle_active_aniso:
+      k1_passive_fiber_pa: 1500.0       # Knight et al. 2022 passive longitudinal fiber anisotropy (Cat B)
+      k2_passive_stretch_pa: 12000.0    # Passive perimysium stretch stiffening for lambda_f > 1 (Cat B)
+      delta_mu_active_pa: 24000.0       # Gennisson et al. 2010 SWE active muscle shear stiffening (Cat B)
+      sigma_max_active_pa: 55000.0      # Peak optimal isometric belly stress [Pa] (~34 kPa at q=0 standing; Ward 2009 / Blemker 2005, Cat B/C)
+      lambda_opt: 1.22                  # Ward et al. 2009 standing GMax Ls=2.22 um vs Lopt=2.70 um -> lambda_opt=1.22
+      fl_width: 0.48
+
+  g2_g3_experiments:
+    activation_levels: [0.0, 0.1, 0.25, 0.5, 0.75, 1.0]
+    hip_angles_deg: [-20.0, -15.0, -10.0, 0.0, 10.0, 20.0, 30.0, 40.0]
+    factorial_hip_flex_deg: 30.0
+    factorial_hip_ext_deg: -15.0
+    factorial_activation: 0.75
+    capsule_transition_dv: 0.75
+
+  g4_periodic_excitation:
+    focus_band_hz: [2.0, 7.0]
+    focus_step_hz: 0.20
+    low_band_hz: [0.5, 1.8]
+    low_step_hz: 0.25
+    mid_band_hz: [7.5, 15.0]
+    mid_step_hz: 0.50
+    ext_band_hz: [16.0, 30.0]
+    ext_step_hz: 1.00
+    diag_band_hz: [32.5, 40.0]
+    diag_step_hz: 2.50
+    human_locomotion_discrete_hz: [1.5, 2.0, 3.0, 3.6, 4.5, 5.5, 6.5]
+    p1_b0_artifact_discrete_hz: [11.2305, 21.9727]
+    linear_acc_amp_mps2: 0.5
+    nonlinear_acc_amp_mps2: 6.0

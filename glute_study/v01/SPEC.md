@@ -273,3 +273,57 @@ M_{\mathrm{eff}}\,\ddot{\boldsymbol{\xi}} + C_{\mathrm{eff}}(a)\,\dot{\boldsymbo
 - **段階的モデル比較**: (R1) 等方単一質点モデル、(R2) 3軸異方性剛性・減衰単一質点モデル、(R3) 方向別・多モード2質点モデル、(R4) 股関節角準静的ベース変形 $\mathbf{u}_{\mathrm{base}}(q,a)$ ＋筋活動依存剛性 $K_{\mathrm{eff}}(a)$ 連成モデルを同一基準で比較する。
 - **ホールドアウト波形検証**: パラメータ同定に使用していない未学習の入力波形（別シードのP1軌道および複合周波数チャープ波形）を用い、**(a) 体表変位波形誤差**と**(b) 骨盤・大腿骨への伝達反力・反力モーメント誤差**の双方で汎化性能を評価する。
 - **P1基準質量の扱い**: P1で使用した片側 $0.50\ \mathrm{kg}$ は人工的な比較基準としてのみ保持し、人体の有効振動質量として固定しない。
+
+---
+
+## 11. Stage 2 拡張仕様（L2・L3多層能動モデル、独立剛性比感度、G2〜G4実験仕様）
+
+Stage 1（`061d49f`）の全成果物・結果・図版・報告書を凍結保存した上で、第二段階（`Stage 2`）として以下の拡張仕様を追加する。
+
+### 11.1 層間剛性比の独立感度解析（分類D・統制系列）
+- **対象剛性比**: $\chi_\mu \equiv \mu_{\mathrm{fat}} / \mu_{\mathrm{muscle}} \in \{0.1,\ 0.2,\ 0.5,\ 1.0,\ 2.0,\ 5.0,\ 10.0\}$（7水準）。
+- **2系列の厳格分離**:
+  1. **筋剛性固定系列（`fixed_muscle`, 分類D）**: $\mu_{\mathrm{muscle}} = 2000\ \mathrm{Pa}$ 固定、$\mu_{\mathrm{fat}} = \chi_\mu \mu_{\mathrm{muscle}} \in [200,\ 20000]\ \mathrm{Pa}$。
+  2. **脂肪剛性固定系列（`fixed_fat`, 分類D）**: $\mu_{\mathrm{fat}} = 2000\ \mathrm{Pa}$ 固定、$\mu_{\mathrm{muscle}} = \mu_{\mathrm{fat}} / \chi_\mu \in [20000,\ 200]\ \mathrm{Pa}$。
+- **統制条件**: 両層密度を $\rho_m = \rho_f = 1000.06\ \mathrm{kg/m^3}$ に統一し、総質量（$1.03947\ \mathrm{kg}$）・外形輪郭・メッシュ・ポアソン比（$\nu = 0.495$）・境界条件・粘弾性遅延時間（$\tau_d = 0.012\ \mathrm{s}$）を完全固定する。
+- **均質対照と符号反転境界の探索**: 各 $(\mu_m, \mu_f)$ に対して体積平均剛性 $\mu_{\mathrm{hom}} = w_m \mu_m + w_f \mu_f$ を持つ厳密対照均質モデル `L0_matched` を構築し（$\chi_\mu = 1.0$ で `L1` と完全一致）、自由減衰および周期加振時の骨格伝達反力差 $\Delta F_{\mathrm{react}}(\chi_\mu) = F_{\mathrm{L1}} - F_{\mathrm{L0,matched}}$ の増減および符号反転境界 $\chi_\mu^*$ を同定する。
+
+### 11.2 L2・L3構成則と皮膚剛性の二重計上防止規約
+- **二重計上の禁止**: Stage 1 `SetA`（Then et al., 2012）の表層剛性（$\mu_{S/F} = 1850\ \mathrm{Pa}$）は皮膚と皮下脂肪を一体化した複合層同定値である。したがって `L2`・`L3` で独立した皮膚膜要素 $\Gamma_{\mathrm{skin}}$ を導入する際、`SetA` の表層複合剛性を脂肪実質に流用してはならない。
+- **`L2`・`L3` の非重複層構成**:
+  1. **大臀筋実質（$\Omega_m$）**: 生体ヒト大臀筋の弛緩横断マトリクス剛性 $\mu_{m,0} = 881\ \mathrm{Pa}$（Then et al., 2012; 分類A）、$\rho_m = 1060\ \mathrm{kg/m^3}$。
+  2. **深筋膜薄膜（$\Gamma_{\mathrm{fascia},m}$）**: 3次元張力場（Pipkin緩和・圧縮座屈皺なし $C^2$ 引張のみ）超弾性＋引張繊維補強膜（厚さ $h_{\mathrm{fas}} = 1.0\ \mathrm{mm}$、面内せん断剛性 $\mu_{\mathrm{fas}} = 45\ \mathrm{kPa}$、外下方 $38^\circ$ 腸脛靱帯移行繊維引張剛性 $k_{\mathrm{fas,fib}} = 250\ \mathrm{kPa}$；Stecco et al., 2011, 2013; 分類B）。
+  3. **筋膜—脂肪間ヒアルロン酸滑走界面（$\Gamma_{\mathrm{int}}$）**: 二重節点（Split-Node）界面要素 $(\mathcal{N}_{\mathrm{fas},m}, \mathcal{N}_{\mathrm{fas},f})$ を導入し、変形後局所筋膜法線 $\hat{\mathbf{n}}_m(t)$ 方向の非貫通・非剥離拘束（$k_n = 20\ \mathrm{MPa/m}$）と接線方向滑走剛性 $k_t$（完全接着対照 `L2_Tied`: $k_t = 50\ \mathrm{MPa/m}$；生理的滑走 `L2_Slip` / `L3`: $k_t = 35\ \mathrm{kPa/m}$；Stecco et al., 2011; 分類B/C）を与える。本定式化は任意の大角度剛体回転 $R \in SO(3)$ に対して厳密に客観的である。
+  4. **皮下脂肪実質（$\Omega_f$）**: 皮膚拘束を含まない純粋なヒト白色皮下脂肪剛性 $\mu_{f,\mathrm{pure}} = 650\ \mathrm{Pa}$（Sommer et al., 2013 / Alkhouli et al., 2013; 分類B）、$\rho_f = 930\ \mathrm{kg/m^3}$。
+  5. **皮膚超弾性膜（$\Gamma_{\mathrm{skin}}$）**: 3次元張力場（Pipkin緩和・圧縮座屈皺なし $C^2$）超弾性膜（厚さ $h_{\mathrm{skin}} = 1.8\ \mathrm{mm}$、微小ひずみ真皮せん断剛性 $\mu_{\mathrm{skin}} = 22\ \mathrm{kPa}$；Ní Annaidh et al., 2012; 分類B）。
+- **`L3` における筋3機構の独立分離スイッチ $(\beta_{\mathrm{aniso}}, \beta_{\mathrm{act\_stress}}, \beta_{\mathrm{act\_stiff}}) \in \{0,1\}^3$**:
+  - **受動異方性** ($\beta_{\mathrm{aniso}}$): 外下方 $38^\circ$ 筋束方向 $\mathbf{a}_0$ に沿う引張側受動異方性エネルギー $\frac{1}{2}k_{1,\mathrm{fib}}\max(I_4-1,0)^2 + \frac{1}{3}k_{2,\mathrm{fib}}\max(\lambda_f-1,0)^3$（$k_{1,\mathrm{fib}}=1.5\ \mathrm{kPa},\ k_{2,\mathrm{fib}}=12.0\ \mathrm{kPa}$；Knight et al., 2022; 分類B）。
+  - **活動依存せん断剛性** ($\beta_{\mathrm{act\_stiff}}$): $\mu_{\mathrm{eff}}(a) = \mu_{m,0} + \beta_{\mathrm{act\_stiff}}\,\Delta\mu_{\mathrm{act}}\,a$（$\Delta\mu_{\mathrm{act}} = 24.0\ \mathrm{kPa}$；Gennisson et al., 2010 生体ヒト収縮筋SWE計測値に整合；分類B）。
+  - **能動収縮繊維応力** ($\beta_{\mathrm{act\_stress}}$): 第1 Piola-Kirchhoff応力 $\mathbf{P}_{\mathrm{act}} = \beta_{\mathrm{act\_stress}}\,a\,\sigma_{\max}\,f_{\mathrm{FL}}(\lambda_f)\,\lambda_f^{-1}(\mathbf{F}\mathbf{a}_0)\otimes \mathbf{a}_0$（至適長応力 $\sigma_{\max} = 55.0\ \mathrm{kPa}$、立位 $q_{\mathrm{hip}}=0^\circ$ 付近で約 $34\ \mathrm{kPa}$；立位サルコメア長 $L_s \approx 2.22\ \mu\mathrm{m}$ 対至適長 $2.70\ \mu\mathrm{m}$ に基づく $\lambda_{\mathrm{opt}} = 1.22,\ w_{\mathrm{fl}} = 0.48$、$f_{\mathrm{FL}}(\lambda_f) = \max(0, 1 - ((\lambda_f - \lambda_{\mathrm{opt}})/w_{\mathrm{fl}})^2)^2$；Ward et al., 2009; Blemker et al., 2005; 分類B/C）。
+
+### 11.3 G2・G3 要因分離実験計画
+- 同一境界条件下で以下の $2\times 2$ 要因（`C00`: 股関節運動なし・筋活動なし、`C10`: 股関節運動あり・筋活動なし、`C01`: 股関節運動なし・筋活動あり、`C11`: 股関節運動あり・筋活動あり）を比較する。
+- 股関節角度は $q_{\mathrm{hip}} \in [-20^\circ, +40^\circ]$（伸展 $q_{\mathrm{hip}} < 0$、屈曲 $q_{\mathrm{hip}} > 0$）、筋活動率は $a \in \{0.0, 0.1, 0.25, 0.5, 0.75, 1.0\}$ の6水準とし、`L2_Tied`, `L2_Slip`, `L3_PasAniso`, `L3_ActStiffOnly`, `L3_ActStressOnly`, `L3_Full` の比較により受動異方性・能動応力・活動依存剛性の寄与を分離する。
+- 股関節回転時の深層骨格基底変位は、近位仙腸起始部と遠位大腿骨臀筋粗面・腸脛靱帯停止部の間における転子滑液包（trochanteric bursa）上の連続滑走分布を表す平滑重み（$\Delta v_{\mathrm{cap}} = 0.75$）で与え、Split-Node界面近傍の六面体要素にはロッキングを生じない $4\%$ ガウス点体積アワーグラス安定化付き `Hex8-Fbar`（`fbar_mode = 2`；Stage 1凍結モード `fbar_mode = 1` とは完全分離）を適用する。
+
+### 11.4 表面運動の5成分・5領域・3方向＋法線分解規約
+Split-Node 界面を持つ多層モデルにおいて、任意の皮膚表面点 $\mathbf{X}_0 = \mathbf{X}_{s,0}$ の世界座標 $\mathbf{x}_s(t)$ を次式で厳密に分解する：
+\[
+\mathbf{x}_s(t) = \underbrace{\mathbf{x}_p(t) + R_p(t)\mathbf{X}_0}_{\text{骨盤剛体運動}}
++ R_p(t)\left[
+  \underbrace{\mathbf{u}_m(t)}_{\text{筋支持面変位}}
+  + \underbrace{\mathbf{u}_{\mathrm{slip}}(t)}_{\text{界面滑走}}
+  + \underbrace{\mathbf{u}_{f,\mathrm{bulk}}(t)}_{\text{脂肪実質相対変位}}
+\right],
+\qquad \mathbf{u}_f(t) \equiv \mathbf{u}_{\mathrm{slip}}(t) + \mathbf{u}_{f,\mathrm{bulk}}(t)
+\]
+- **界面滑走の2定義の厳格区別**:
+  1. **物質点対の直接相対接線運動（真の界面滑走）**: $\mathbf{u}_{\mathrm{slip,mat}}(t) = (\mathbf{I} - \hat{\mathbf{n}}_m\hat{\mathbf{n}}_m^\top)(\tilde{\mathbf{x}}_{f,\mathrm{inner}}(t) - \tilde{\mathbf{x}}_m(t))$。完全接着条件では機械精度でゼロとなる。
+  2. **最近接射影による見かけの移動**: 外表面点 $\tilde{\mathbf{x}}_s(t)$ から変形後筋膜曲面 $\tilde{\Gamma}_{\mathrm{fascia}}(t)$ への最近接射影点 $\tilde{\mathbf{x}}_m^{\mathrm{proj}}(t)$ と物質対応点 $\tilde{\mathbf{x}}_m(t)$ の差 $\mathbf{u}_{\mathrm{slip,proj}}(t) = \tilde{\mathbf{x}}_m^{\mathrm{proj}}(t) - \tilde{\mathbf{x}}_m(t)$。脂肪層の剪断傾斜により完全接着時でも非ゼロとなる幾何学的見かけ量であり、真の滑走と明確に区別して記録する。
+- **局所表面法線隆起量・二乗平均・交差項・位相差**:
+  - 5領域（上部・中央・下部・内側・外側）× 3軸（$X, Y, Z$）＋ 局所外向き表面法線方向（$N$: $u_{s,n} = \mathbf{u}_s \cdot \hat{\mathbf{n}}_s$）ごとに保存する。
+  - 各成分の二乗平均 $\langle u_m^2\rangle, \langle u_f^2\rangle, \langle u_{\mathrm{slip}}^2\rangle, \langle u_s^2\rangle$、交差項 $2\langle u_m u_f\rangle$（$\langle u_s^2\rangle \equiv \langle u_m^2\rangle + \langle u_f^2\rangle + 2\langle u_m u_f\rangle$）、および骨盤—表面間・筋膜—脂肪間の位相差を記録する。
+
+### 11.5 G4 周期加振と（筋活動率 × 周波数）二次元応答マップ
+- $0.5\text{--}40.0\ \mathrm{Hz}$ 全帯域のうち、特に生理的移動・共振帯域である **$2.0\text{--}7.0\ \mathrm{Hz}$ を $0.20\ \mathrm{Hz}$ 刻みで重点解析**し、筋活動率 $a \in \{0, 0.1, 0.25, 0.5, 0.75, 1.0\} \times$ 加振周波数 $f$ の二次元応答マップ（相対変位振幅、共振周波数 $f_{\mathrm{res}}(a)$、位相差、動的有効質量 $|M_{\mathrm{dyn}}(f,a)|$、骨格伝達反力、1周期散逸エネルギー）を作成する。
+- **人間移動条件とP1素体由来条件の分離保存**: 人間の歩行・走行帯域（`human_locomotion`: $1.0\text{--}7.0\ \mathrm{Hz}$）と、P1の球形足素体（B0）接地衝撃に由来する高調波条件（`p1_b0_spherical_foot_artifact`: $11.23\ \mathrm{Hz}$ および $21.97\ \mathrm{Hz}$）に明示的な区分ラベルを付与し別テーブル・別系列として区別保存する。

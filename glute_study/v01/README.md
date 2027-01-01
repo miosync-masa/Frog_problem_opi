@@ -20,26 +20,35 @@ glute_study/v01/
 ├── materials/
 │   └── constitutive.py       # A/B/C/D出典管理・非混合物性セット（SetA / SetB / L0 / P1対照）
 ├── meshes/
-│   └── mesh_generator.py     # 適合筋膜界面を持つ構造化3D六面体（Hex8）および比較用四面体（Tet4）生成
+│   ├── mesh_generator.py     # Stage 1 適合筋膜界面 3D Hex8 / Tet4 メッシュ生成（凍結維持）
+│   └── mesh_stage2.py        # Stage 2 二重節点（Split-Node）滑走界面・筋膜/皮膚膜・股関節境界メッシュ
 ├── solvers/
-│   ├── fem3d_core.cpp        # C++ (-O3) 3D Total-Lagrangian Hex8-Fbar / Hex8-Full / Tet4 カーネル
-│   └── fem3d_solver.py       # 静的平衡（G0）・固有値/有効質量（G1）・陰的Newmark粘弾性積分ソルバー
+│   ├── fem3d_core.cpp        # C++ (-O3) Hex8-Fbar + L3異方性能動収縮 + C2張力場膜 + SO(3)滑走界面カーネル
+│   ├── fem3d_solver.py       # Stage 1 G0・G1 ソルバー（凍結維持）
+│   └── fem3d_stage2.py       # Stage 2 L2/L3 多層能動・滑走・6自由度厳密複素周波数応答・非線形陰的Newmarkソルバー
 ├── validation/
-│   └── sanity_suite.py       # §9 必須10項目数値健全性検査スイート
+│   ├── sanity_suite.py       # §9 必須10項目数値健全性検査スイート
+│   ├── test_stage1_invariants.py # Stage 1 数学的不変量単体テスト
+│   └── test_stage2_invariants.py # Stage 2 勾配/接線対称・SO(3)回転不変・滑走2定義・非二重計上単体テスト
 ├── experiments/
-│   ├── run_stage1_g0_g1.py   # 第一段階 L0/L1 モデルによる G0・G1 CPU予備実験ランナー
-│   └── plot_stage1_figures.py# 三面図・断面図・P1スペクトル・健全性・G0応力・G1固有モード描画
+│   ├── run_stage1_g0_g1.py   # Stage 1 L0/L1 モデルによる G0・G1 CPU予備実験（凍結維持）
+│   ├── plot_stage1_figures.py# Stage 1 図版生成（凍結維持）
+│   ├── run_stage2_stiffness_ratio_sensitivity.py # Stage 2 層間剛性比独立感度解析（分類D・2系列分離）
+│   ├── run_stage2_g2_g3_factorial.py             # Stage 2 G2/G3 要因分離・機構別アブレーション・5領域3方向分解
+│   ├── run_stage2_g4_periodic.py                 # Stage 2 G4 骨盤周期加振・2D応答マップ・人間vsP1素体分離
+│   └── plot_stage2_figures_and_video.py          # Stage 2 図版4枚＋正面・側面・背面・断面4画面同期MP4動画生成
 ├── reduction/
 │   └── effective_mass_preview.py # P1実測1 msスペクトル解析および方向別有効質量集計
-├── results/                  # 再現可能なCSV・JSON数値結果
-├── figures/                  # 第一段階可視化図版（PNG）
+├── results/                  # Stage 1（凍結保存）および Stage 2 CSV・JSON数値結果
+├── figures/                  # Stage 1（凍結保存）および Stage 2 図版（PNG）・4画面同期動画（MP4）
 └── reports/
-    └── STAGE1_REPORT.md      # 第一段階（項目1〜10）技術報告書・計算資源見積
+    ├── STAGE1_REPORT.md      # 第一段階（G0・G1）技術報告書（凍結保存）
+    └── STAGE2_REPORT.md      # 第二段階（L2・L3拡張およびG2〜G4実験）技術報告書
 ```
 
 ---
 
-## 2. 第一段階（Stage 1: G0・G1 CPU予備実験）再現手順
+## 2. 第一段階（Stage 1: G0・G1 CPU予備実験 — 凍結保存済）再現手順
 
 リポジトリルートから追加パッケージ導入なしでそのまま実行可能（初回実行時に `g++ -O3 -shared -fPIC` により `solvers/fem3d_core.cpp` が自動ビルドされる）：
 
@@ -56,7 +65,29 @@ PYTHONPATH=. python3 -m glute_study.v01.experiments.plot_stage1_figures
 
 ---
 
-## 3. 進行管理ステータス
+## 3. 第二段階（Stage 2: L2・L3拡張および G2〜G4 CPU実験）再現手順
 
-- **Stage 1（完了対象）**: 既存胸部FEM調査、文献・物性調査（`REFERENCES.md`）、ソルバー比較選定、3D簡略形状設計、`SPEC.md` 作成、§9数値健全性10項目検証、`L0`・`L1` による `G0`・`G1` CPU予備実験、可視化および `G2`〜`G6` 計算資源見積（`reports/STAGE1_REPORT.md`）。
-- **Stage 2以降（結果確認後に着手）**: `G2`（股関節受動屈伸）、`G3`（能動筋収縮 `L3`）、`G4`（骨盤6自由度周期加振 `0.5–30/40 Hz`）、`G5`（P1軌道入力）、`G6`（MuJoCo縮約モデル同定と未学習波形検証）。
+```bash
+# 1. Stage 1 + Stage 2 数学的不変量単体テスト（8項目）
+PYTHONPATH=. python3 -m unittest glute_study.v01.validation.test_stage1_invariants glute_study.v01.validation.test_stage2_invariants -v
+
+# 2. 層間剛性比（0.1〜10）独立感度解析（分類D：筋剛性固定系列 vs 脂肪剛性固定系列）
+PYTHONPATH=. python3 -m glute_study.v01.experiments.run_stage2_stiffness_ratio_sensitivity
+
+# 3. G2・G3 要因分離（2x2・機構分離アブレーション・皮膚非二重計上監査・5領域×3方向＋法線分解）
+PYTHONPATH=. python3 -m glute_study.v01.experiments.run_stage2_g2_g3_factorial
+
+# 4. G4 骨盤6自由度周期加振（2〜7 Hz重点2D応答マップ・人間移動 vs P1球形足素体条件の分離）
+PYTHONPATH=. python3 -m glute_study.v01.experiments.run_stage2_g4_periodic
+
+# 5. Stage 2 図版および 4画面（正面・側面・背面・断面）同期MP4動画の生成（要 ffmpeg）
+PYTHONPATH=. python3 -m glute_study.v01.experiments.plot_stage2_figures_and_video
+```
+
+---
+
+## 4. 進行管理ステータス
+
+- **Stage 1（凍結完了: `061d49f`）**: 既存胸部FEM調査、文献・物性調査（`REFERENCES.md`）、ソルバー比較選定、3D簡略形状設計、`SPEC.md` 作成、§9数値健全性10項目検証、`L0`・`L1` による `G0`・`G1` CPU予備実験（`reports/STAGE1_REPORT.md`）。
+- **Stage 2（完了対象）**: `L2`（深筋膜・皮膚張力場膜・ヒアルロン酸滑走界面・純粋皮下脂肪分離）・`L3`（筋線維受動異方性・能動収縮応力・活動依存剛性）拡張、層間剛性比独立感度解析（分類D）、`G2`・`G3` 要因分離と5成分表面運動分解、`G4` 周期加振二次元応答マップと人間移動/P1素体条件の分離、正面・側面・背面・断面4画面同期動画（`reports/STAGE2_REPORT.md`）。
+- **Stage 3以降（承認待ち停止境界）**: `G5`（P1移動軌道入力）、`G6`（MuJoCo縮約モデル同定と未学習波形検証）、および全身移動学習 `P2`。
