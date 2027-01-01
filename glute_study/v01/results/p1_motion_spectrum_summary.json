@@ -1,0 +1,15 @@
+{
+  "sampling_hz": 1000.0,
+  "torso_steady_1ms_acceleration": {
+    "dominant_step_fundamental_hz": 11.23046875,
+    "second_impact_harmonic_hz": 21.97265625,
+    "M1_energy_frac_le_15hz": 0.39919623398184245,
+    "M1_energy_frac_le_25hz": 0.5904415435581398,
+    "M1_energy_frac_le_30hz": 0.6652638837397012,
+    "M1_energy_frac_le_40hz": 0.7819685832354364,
+    "M4_energy_frac_le_15hz": 0.42348097991769457,
+    "M4_energy_frac_le_25hz": 0.6186385529856281,
+    "M4_energy_frac_le_30hz": 0.6803747551545246,
+    "M4_energy_frac_le_40hz": 0.7860004834108407
+  }
+}

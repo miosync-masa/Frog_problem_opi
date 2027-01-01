@@ -1,0 +1,14 @@
+# Python / C++ build artifacts
+__pycache__/
+*.py[cod]
+*.so
+*.o
+*.dylib
+*.dll
+.venv/
+
+# Large transient arrays or raw mesh dumps (keep reproducible CSV/JSON/PNG/MD)
+*.npz
+*.vtk
+*.vtu
+*.msh

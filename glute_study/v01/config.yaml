@@ -1,0 +1,142 @@
+study:
+  name: "GluteStudy v0.1"
+  subtitle: "Separation of Active Deformation and Passive Vibration via Multi-Layer Gluteal FEM"
+  stage: "Stage 1 (G0 Static Gravity Equilibrium & G1 Modal / Free-Decay on L0 & L1)"
+  branch: "fem/glute-study-v01"
+  coordinate_frame:
+    name: "Pelvis right-handed anatomical local frame F_p (aligned with MuJoCo B0 pelvis)"
+    x_axis: "+X anterior (-X posterior / gluteal prominence)"
+    y_axis: "+Y medial/left (-Y lateral/right; right unilateral glute occupies Y < 0)"
+    z_axis: "+Z superior/cranial (-Z inferior/caudal)"
+    gravity_mps2: [0.0, 0.0, -9.81]
+    right_hip_center_m: [0.000, -0.085, -0.045]
+
+geometry:
+  side: "right_unilateral"
+  mediolateral_center_y_m: -0.082
+  mediolateral_half_span_m: 0.056       # deep skeletal origin half-span (fans to ~152 mm outer skin Y width)
+  craniocaudal_center_z_m: -0.0025
+  craniocaudal_half_span_m: 0.070       # deep skeletal origin half-span (fans to ~168 mm outer skin Z height)
+  base_posterior_x0_m: -0.038           # posterior iliac/sacral base reference X
+  base_dome_curvature_x_m: 0.024        # curved skeletal shell depth relief
+  lateral_wrap_x_m: 0.018               # lateral anterior wrap around greater trochanter
+  muscle_thickness_m:
+    peak_central: 0.038                 # 38 mm peak GMax thickness (Linder-Ganz 2007 MRI range 25-45 mm)
+    rim_minimum: 0.011                  # 11 mm tapered margin
+    inferior_lateral_bias: 0.004        # GMax inferolateral belly fullness
+  fat_thickness_m:
+    peak_central: 0.024                 # 24 mm central subcutaneous fat (Then 2012 / Linder-Ganz 2007)
+    rim_minimum: 0.009                  # 9 mm tapered margin
+    inferior_gluteal_fold_boost: 0.005  # thicker fat pad inferiorly (+29 mm local peak)
+  skeletal_partition:
+    # Base (w = 0) split into rigid pelvis origin vs rigid proximal femur/trochanteric zone
+    femur_boundary_intercept_v: -0.22
+    femur_boundary_slope_u: 0.42        # femur attachment for v < -0.22 + 0.42*u (lower-lateral ~31% base)
+  surface_regions:
+    central_ellipse_ru: 0.48
+    central_ellipse_rv: 0.48
+    names: ["superior", "central", "inferior", "medial", "lateral"]
+    labels_ja:
+      superior: "上部 (Superior)"
+      central: "中央 (Central)"
+      inferior: "下部 (Inferior)"
+      medial: "内側 (Medial)"
+      lateral: "外側 (Lateral)"
+
+meshes:
+  coarse:
+    n_u: 8
+    n_v: 10
+    n_w_muscle: 2
+    n_w_fat: 2
+  medium:
+    n_u: 12
+    n_v: 14
+    n_w_muscle: 3
+    n_w_fat: 3
+  fine:
+    n_u: 16
+    n_v: 18
+    n_w_muscle: 4
+    n_w_fat: 4
+  default_experiment_level: "medium"
+
+# Coherent material parameter sets (NEVER mix incompatible literature protocols unconditionally)
+material_sets:
+  L1_SetA_Then2012:
+    description: "In vivo human gluteal MRI + indentation inverse-FE baseline (Then et al. 2012, Category A)"
+    provenance_tier: "A"
+    poisson_ratio: 0.495
+    muscle:
+      name: "Passive human gluteus maximus (cross-fiber in vivo)"
+      density_kg_m3: 1060.0             # Ward et al. 2009 / Mendez & Keys (Cat A/B)
+      shear_modulus_inf_pa: 881.0       # Then et al. 2012 G_inf,M = 0.881 kPa (Cat A)
+      shear_modulus_0_pa: 1032.0        # Then et al. 2012 G_0,M = 1.032 kPa (Cat A)
+      eta_visco_s: 0.012                # Kelvin-Voigt retardation tau_d [s] (~5-8% modal damping at 8-12 Hz, Cat C)
+      source_doi: "10.1016/j.jbiomech.2012.01.037"
+    fat:
+      name: "In vivo human gluteal subcutaneous adipose-skin compound"
+      density_kg_m3: 930.0              # Sommer et al. 2013 / fiducial adipose density (Cat B)
+      shear_modulus_inf_pa: 1850.0      # Then et al. 2012 G_inf,SF = 1.850 kPa (Cat A)
+      shear_modulus_0_pa: 1920.0        # Then et al. 2012 G_0,SF = 1.920 kPa (Cat A)
+      eta_visco_s: 0.015                # Kelvin-Voigt retardation tau_d [s] (Cat C)
+      source_doi: "10.1016/j.jbiomech.2012.01.037"
+
+  L0_Homogeneous_SetA:
+    description: "Single-layer homogeneous control matched in outer contour & total mass/volume-averaged stiffness to L1_SetA_Then2012"
+    provenance_tier: "C (Control derived strictly from SetA volume averages)"
+    matched_to: "L1_SetA_Then2012"
+    mode: "volume_averaged_from_reference"
+
+  L1_SetB_SWE_Adipose:
+    description: "Contrast two-layer set: relaxed muscle SWE shear modulus (Gennisson 2010 / Knight 2022) + excised pure human subcutaneous adipose (Sommer 2013 / Alkhouli 2013)"
+    provenance_tier: "B"
+    poisson_ratio: 0.495
+    muscle:
+      name: "Relaxed skeletal muscle effective shear modulus (in vivo SWE)"
+      density_kg_m3: 1060.0
+      shear_modulus_inf_pa: 3200.0      # Knight 2022 / Gennisson 2010 (~1.9 kPa transverse, ~5.8 kPa longitudinal -> 3.2 kPa effective isotropic L1, Cat B)
+      shear_modulus_0_pa: 3600.0
+      eta_visco_s: 0.012
+      source_doi: "10.1016/j.ultrasmedbio.2010.02.013"
+    fat:
+      name: "Pure human subcutaneous white adipose tissue (without dermal compound stiffening)"
+      density_kg_m3: 930.0
+      shear_modulus_inf_pa: 650.0       # Alkhouli 2013 (E0=1.6 kPa -> mu~0.53 kPa) & Sommer 2013 (~0.5-1.0 kPa) (Cat B)
+      shear_modulus_0_pa: 780.0
+      eta_visco_s: 0.018
+      source_doi: "10.1016/j.actbio.2013.06.011"
+
+  L0_Homogeneous_SetB:
+    description: "Single-layer homogeneous control matched in outer contour & total mass/volume-averaged stiffness to L1_SetB_SWE_Adipose"
+    provenance_tier: "C (Control derived strictly from SetB volume averages)"
+    matched_to: "L1_SetB_SWE_Adipose"
+    mode: "volume_averaged_from_reference"
+
+  L1_IsoMass_P1_0p50kg:
+    description: "Isometric geometry scaled to 0.50 kg unilateral mass benchmark (for comparison against P1 artificial 0.50 kg point-mass reference)"
+    provenance_tier: "D (Comparative benchmark matched to P1 unilateral mass)"
+    target_total_mass_kg: 0.500
+    base_material_set: "L1_SetA_Then2012"
+
+experiments:
+  g0_static:
+    newton_tol_force_n: 1.0e-8
+    max_newton_iters: 40
+    initial_load_steps: 2
+  g1_modal:
+    num_modes: 10
+    loss_factor_harmonic_preview: 0.12
+    freq_preview_hz_min: 0.5
+    freq_preview_hz_max: 35.0
+    freq_preview_num_pts: 140
+  g1_free_decay:
+    perturbation_gravity_factor: 1.50   # Equilibrate at 1.5G static sag, release suddenly into 1.0G at t=0
+    duration_s: 0.45
+    dt_default_s: 0.001                 # 1.0 ms (1000 Hz, aligned with MuJoCo P1 physics timestep)
+    newmark_beta: 0.25
+    newmark_gamma: 0.50
+  g4_planned_sweep:
+    primary_band_hz: [0.5, 15.0]
+    p1_extended_band_hz: [15.0, 30.0]
+    p1_diagnostic_upper_hz: 40.0

@@ -1,0 +1,8 @@
+# GluteStudy v0.1 — Locked Environment & Toolchain Specification
+# Host OS: Ubuntu 24.04 LTS (x86_64), Python 3.12.16, GCC/G++ (-O3 -shared -fPIC)
+# Existing repository root dependencies are preserved untouched.
+numpy==2.6.0
+scipy==1.18.1
+pandas==3.1.2
+matplotlib==3.11.2
+PyYAML==6.0.5
