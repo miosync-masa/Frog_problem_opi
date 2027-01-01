@@ -23,6 +23,15 @@ from body_variants import (
     resolve_body_variant,
     variant as apply_body_variant,
 )
+from foot_variants import (
+    GROUNDED_SOLE_TARGET_CLEARANCE_M,
+    align_grounded_root_z,
+    apply_foot_variant,
+    canonical_foot_spec_json,
+    check_foot_variant_xml,
+    resolve_foot_variant,
+    resolve_reward_config,
+)
 from generate_models import V01_DIR, build_condition_xml, load_config
 from observables import (
     BASE_ACTUATOR_NAMES,
@@ -50,14 +59,16 @@ def build_body_condition_xml(
     glute_thigh_contact: bool = False,
     body_spec: dict[str, Any] | None = None,
     body_variant_id: str | None = None,
+    foot_variant_id: str | None = None,
     run_initial_check: bool = True,
 ) -> tuple[str, str, dict[str, Any], str]:
-    """Build condition XML and apply body_variants.variant() once before compilation when non-empty.
+    """Build condition XML and apply optional body_variants.variant() and foot_variants.apply_foot_variant().
 
-    For unspecified/empty body_spec, returns the exact unmodified build_condition_xml() string.
-    For non-standard body variants, applies variant() once and runs Requirement A's initial check.
+    For unspecified/empty body_spec and foot_variant_id in (None, 'B0'), returns the exact unmodified
+    build_condition_xml() string. Non-standard body or foot variants run contact-independent initial checks.
     """
     resolved_vid, norm_spec = resolve_body_variant(body_spec, body_variant_id)
+    resolved_fid, _ = resolve_foot_variant(foot_variant_id)
     xml_str = build_condition_xml(
         condition_id,
         cfg,
@@ -67,8 +78,17 @@ def build_body_condition_xml(
     )
     if norm_spec:
         xml_str = apply_body_variant(xml_str, norm_spec)
+    if resolved_fid != "B0":
+        xml_str = apply_foot_variant(xml_str, resolved_fid)
         if run_initial_check:
-            check_body_variant_xml(xml_str, condition_id=condition_id, spec=norm_spec)
+            check_foot_variant_xml(
+                xml_str,
+                condition_id=condition_id,
+                foot_variant_id=resolved_fid,
+                body_spec=norm_spec,
+            )
+    elif norm_spec and run_initial_check:
+        check_body_variant_xml(xml_str, condition_id=condition_id, spec=norm_spec)
     xml_sha256 = hashlib.sha256(xml_str.encode("utf-8")).hexdigest()
     return xml_str, resolved_vid, norm_spec, xml_sha256
 
@@ -98,6 +118,12 @@ class GaitEpisodeMetrics:
     rew_alive_sum: float = 0.0
     cost_ctrl_sum: float = 0.0
     cost_rate_sum: float = 0.0
+    cost_ctrl_base17_sum: float = 0.0
+    cost_ctrl_ankle4_sum: float = 0.0
+    cost_rate_base17_sum: float = 0.0
+    cost_rate_ankle4_sum: float = 0.0
+    cost_flight_sum: float = 0.0
+    mean_phi_low_load: float = 0.0
 
     left_touchdowns: int = 0
     right_touchdowns: int = 0
@@ -110,7 +136,7 @@ class GaitEpisodeMetrics:
     mean_gait_cycle_s: float = math.nan
     flight_30ms_detected: bool = False
 
-    # Preserved horizontal translation of spherical foot center during confirmed stance
+    # Preserved horizontal translation of foot center during confirmed stance
     left_foot_center_trans_m: float = 0.0
     right_foot_center_trans_m: float = 0.0
     total_foot_center_trans_m: float = 0.0
@@ -125,14 +151,27 @@ class GaitEpisodeMetrics:
     left_foot_impulse_ns: float = 0.0
     right_foot_impulse_ns: float = 0.0
     positive_mechanical_work_j: float = 0.0
+    ankle_positive_mechanical_work_j: float = 0.0
+    tau_base17_rms_nm: float = 0.0
+    tau_ankle4_rms_nm: float = 0.0
     cost_of_transport_mech: float = math.nan
+
+    # Independent P1.5-A diagnostic indicators (never fed into reward)
+    bilateral_low_load_frac: float = 0.0
+    grazing_0p02_to_0p05_frac: float = 0.0
+    bilateral_contact_frac: float = 0.0
+    bilateral_simultaneous_slip_frac: float = 0.0
+    diag_standing_stagnation: bool = False
+    diag_shuffling_sliding: bool = False
+    diag_bilateral_dragging: bool = False
+    diag_micro_contact_evasion: bool = False
 
     is_gait_candidate: bool = False
     locomotion_mode: str = "unclassified"
 
 
 class SingleGaitEnv:
-    """Single B0 MuJoCo gait environment with 1 ms physics-step contact-point slip & contact tracking."""
+    """Single MuJoCo gait environment supporting B0/B1-L/S-A/B1 foot variants and R0/R1 rewards."""
 
     def __init__(
         self,
@@ -143,6 +182,9 @@ class SingleGaitEnv:
         glute_thigh_contact: bool = False,
         body_spec: dict[str, Any] | None = None,
         body_variant_id: str | None = None,
+        foot_variant_id: str | None = None,
+        reward_id: str | None = None,
+        flight_penalty_lambda: float | None = None,
         _skip_initial_variant_check: bool = False,
     ) -> None:
         self.cfg = load_config() if cfg is None else cfg
@@ -152,6 +194,9 @@ class SingleGaitEnv:
         self.dt_ctrl = self.dt_phys * self.frame_skip
         assert abs(self.dt_ctrl - float(self.cfg["control_and_logging"]["control_period_s"])) < 1e-12
 
+        resolved_fid, resolved_fspec = resolve_foot_variant(foot_variant_id)
+        resolved_rid, resolved_lam, resolved_rspec = resolve_reward_config(reward_id, flight_penalty_lambda)
+
         xml_str, resolved_vid, norm_spec, xml_sha256 = build_body_condition_xml(
             condition_id,
             self.cfg,
@@ -160,15 +205,23 @@ class SingleGaitEnv:
             glute_thigh_contact=glute_thigh_contact,
             body_spec=body_spec,
             body_variant_id=body_variant_id,
+            foot_variant_id=resolved_fid,
             run_initial_check=(not _skip_initial_variant_check),
         )
         self.body_variant_id: str = resolved_vid
         self.body_spec: dict[str, Any] = norm_spec
         self.body_spec_json: str = canonical_body_spec_json(norm_spec)
+        self.foot_variant_id: str = resolved_fid
+        self.foot_spec: dict[str, Any] = resolved_fspec
+        self.foot_spec_json: str = canonical_foot_spec_json(resolved_fid)
+        self.reward_id: str = resolved_rid
+        self.flight_penalty_lambda: float = resolved_lam
+        self.reward_spec: dict[str, Any] = resolved_rspec
         self.xml_gen_settings: dict[str, Any] = {
             "timestep_s": float(self.dt_phys),
             "chest_arm_contact": bool(chest_arm_contact),
             "glute_thigh_contact": bool(glute_thigh_contact),
+            "foot_variant_id": resolved_fid,
         }
         self.xml_sha256: str = xml_sha256
         self.model = mujoco.MjModel.from_xml_string(xml_str)
@@ -185,19 +238,27 @@ class SingleGaitEnv:
         self.iface = ConditionInvariantInterface.from_model(
             self.model, exclude_root_xy=True, include_cinert_cvel_act_ext=False
         )
+        self._obs_dim = len(self.iface.proprio_with_prev_act_names)
+        self._act_dim = len(self.iface.actuator_names)
+        assert self._act_dim == int(self.model.nu)
+        ctrl_ranges = self.model.actuator_ctrlrange.copy()
+        self._ctrl_max = np.maximum(np.abs(ctrl_ranges[:, 0]), np.abs(ctrl_ranges[:, 1]))
+        self._ctrl_max[self._ctrl_max <= 0.0] = ACTION_SCALE
 
         self.pelvis_bid = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, "pelvis")
         self.torso_bid = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, "torso")
         self.left_foot_sid = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_SITE, "left_foot_center")
         self.right_foot_sid = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_SITE, "right_foot_center")
 
+        self.hinge_joint_names: tuple[str, ...] = self.iface.hinge_joint_names
         self.hinge_qpos_adrs = np.array(
             [
                 int(self.model.jnt_qposadr[mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, jn)])
-                for jn in BASE_HINGE_JOINT_NAMES
+                for jn in self.hinge_joint_names
             ],
             dtype=np.int64,
         )
+        self.base17_hinge_qpos_adrs = self.hinge_qpos_adrs[: len(BASE_HINGE_JOINT_NAMES)]
         self.knee_qpos_adrs = np.array(
             [
                 int(self.model.jnt_qposadr[mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, "right_knee")]),
@@ -233,22 +294,39 @@ class SingleGaitEnv:
         self._all_contact_slip_m = {"left": 0.0, "right": 0.0}
         self._stance_steps = {"left": 0, "right": 0}
         self._pos_mech_work_j = 0.0
-        self._rew_sums = {"total": 0.0, "vel": 0.0, "alive": 0.0, "ctrl": 0.0, "rate": 0.0}
+        self._ankle_pos_mech_work_j = 0.0
+        self._tau_base17_sq_sum = 0.0
+        self._tau_ankle4_sq_sum = 0.0
+        self._bilat_sim_slip_steps = 0
+        self._phi_sum = 0.0
+        self._rew_sums = {
+            "total": 0.0,
+            "vel": 0.0,
+            "alive": 0.0,
+            "ctrl": 0.0,
+            "rate": 0.0,
+            "ctrl_base17": 0.0,
+            "ctrl_ankle4": 0.0,
+            "rate_base17": 0.0,
+            "rate_ankle4": 0.0,
+            "flight": 0.0,
+        }
         self._max_vx = -math.inf
         self._vx_sum = 0.0
 
     @property
     def obs_dim(self) -> int:
-        return 62
+        return self._obs_dim
 
     @property
     def act_dim(self) -> int:
-        return 17
+        return self._act_dim
 
     def sample_perturbation(self, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
-        """Generate condition-invariant B0 initial perturbation (dq_hinge[17], dqvel_base[23])."""
-        dq_hinge = rng.uniform(-0.01, 0.01, size=len(BASE_HINGE_JOINT_NAMES))
-        dqvel_base = rng.uniform(-0.01, 0.01, size=6 + len(BASE_HINGE_JOINT_NAMES))
+        """Generate condition-invariant initial perturbation (dq_hinge[n_hinge], dqvel[6+n_hinge])."""
+        n_h = len(self.hinge_joint_names)
+        dq_hinge = rng.uniform(-0.01, 0.01, size=n_h)
+        dqvel_base = rng.uniform(-0.01, 0.01, size=6 + n_h)
         return dq_hinge, dqvel_base
 
     def _reset_episode_accumulators(self) -> np.ndarray:
@@ -268,7 +346,23 @@ class SingleGaitEnv:
         self._all_contact_slip_m = {"left": 0.0, "right": 0.0}
         self._stance_steps = {"left": 0, "right": 0}
         self._pos_mech_work_j = 0.0
-        self._rew_sums = {"total": 0.0, "vel": 0.0, "alive": 0.0, "ctrl": 0.0, "rate": 0.0}
+        self._ankle_pos_mech_work_j = 0.0
+        self._tau_base17_sq_sum = 0.0
+        self._tau_ankle4_sq_sum = 0.0
+        self._bilat_sim_slip_steps = 0
+        self._phi_sum = 0.0
+        self._rew_sums = {
+            "total": 0.0,
+            "vel": 0.0,
+            "alive": 0.0,
+            "ctrl": 0.0,
+            "rate": 0.0,
+            "ctrl_base17": 0.0,
+            "ctrl_ankle4": 0.0,
+            "rate_base17": 0.0,
+            "rate_ankle4": 0.0,
+            "flight": 0.0,
+        }
         self._max_vx = -math.inf
         self._vx_sum = 0.0
 
@@ -278,33 +372,37 @@ class SingleGaitEnv:
         self,
         hinge_angles_rad: dict[str, float] | np.ndarray,
         *,
-        root_z_m: float = UPRIGHT_TOUCHDOWN_ROOT_Z_M,
+        root_z_m: float | None = None,
         dqvel_base: np.ndarray | None = None,
         expect_floor_contact: bool = True,
     ) -> np.ndarray:
         """Directly initialize hinge angles while strictly excluding penetrating poses."""
         mujoco.mj_resetData(self.model, self.data)
-        self.data.qpos[2] = float(root_z_m)
+        self.data.qpos[2] = float(UPRIGHT_TOUCHDOWN_ROOT_Z_M if root_z_m is None else root_z_m)
         for k_adr in self.knee_qpos_adrs:
             self.data.qpos[k_adr] = math.radians(P1_RESET_KNEE_DEG)
 
         if isinstance(hinge_angles_rad, dict):
-            unknown = set(hinge_angles_rad) - set(BASE_HINGE_JOINT_NAMES)
+            unknown = set(hinge_angles_rad) - set(self.hinge_joint_names)
             if unknown:
-                raise ValueError(f"Unknown B0 hinge joint names: {sorted(unknown)}")
-            for jn, adr in zip(BASE_HINGE_JOINT_NAMES, self.hinge_qpos_adrs):
+                raise ValueError(f"Unknown hinge joint names for {self.foot_variant_id}: {sorted(unknown)}")
+            for jn, adr in zip(self.hinge_joint_names, self.hinge_qpos_adrs):
                 if jn in hinge_angles_rad:
                     self.data.qpos[adr] = float(hinge_angles_rad[jn])
         else:
             arr = np.asarray(hinge_angles_rad, dtype=np.float64)
-            if arr.shape != (len(BASE_HINGE_JOINT_NAMES),):
-                raise ValueError(f"Expected 17 hinge angles, got shape {arr.shape}")
+            if arr.shape != (len(self.hinge_joint_names),):
+                raise ValueError(f"Expected {len(self.hinge_joint_names)} hinge angles, got shape {arr.shape}")
             for adr, val in zip(self.hinge_qpos_adrs, arr):
                 self.data.qpos[adr] = float(val)
 
         if dqvel_base is not None:
             self.data.qvel[self.iface.qvel_indices] = np.asarray(dqvel_base, dtype=np.float64)
-        mujoco.mj_forward(self.model, self.data)
+
+        if root_z_m is None and expect_floor_contact and self.foot_variant_id != "B0":
+            align_grounded_root_z(self.model, self.data, target_min_clearance_m=GROUNDED_SOLE_TARGET_CLEARANCE_M)
+        else:
+            mujoco.mj_forward(self.model, self.data)
 
         ok, scan = is_pose_penetration_free(
             self.model,
@@ -317,7 +415,7 @@ class SingleGaitEnv:
             violations = scan["body_violations"] + scan["active_contact_violations"] + scan["floor_violations"]
             v = min(violations, key=lambda item: item["dist_m"])
             raise ValueError(
-                f"Rejected penetrating direct initialization ({self.condition_id} / {self.body_variant_id}): "
+                f"Rejected penetrating direct initialization ({self.condition_id} / {self.body_variant_id} / {self.foot_variant_id}): "
                 f"{v['pair']} {v['dist_m']:.6f} m"
             )
         return self._reset_episode_accumulators()
@@ -335,7 +433,8 @@ class SingleGaitEnv:
         if perturbation is None and local_rng is None:
             local_rng = np.random.default_rng(seed)
 
-        attempts = 1 if (perturbation is not None or not self.body_spec or not reject_penetrating_pose) else max_resample_attempts
+        needs_geom_guard = (perturbation is not None) or bool(self.body_spec) or (self.foot_variant_id != "B0")
+        attempts = 1 if (perturbation is not None or not needs_geom_guard or not reject_penetrating_pose) else max_resample_attempts
         last_scan: dict[str, Any] | None = None
 
         for attempt in range(attempts):
@@ -344,6 +443,12 @@ class SingleGaitEnv:
                 dq_hinge, dqvel_base = self.sample_perturbation(local_rng)
             else:
                 dq_hinge, dqvel_base = perturbation
+                if len(dq_hinge) != len(self.hinge_qpos_adrs) or len(dqvel_base) != len(self.iface.qvel_indices):
+                    raise ValueError(
+                        f"Perturbation dimension mismatch for {self.foot_variant_id}: "
+                        f"got ({len(dq_hinge)}, {len(dqvel_base)}), expected "
+                        f"({len(self.hinge_qpos_adrs)}, {len(self.iface.qvel_indices)})"
+                    )
 
             mujoco.mj_resetData(self.model, self.data)
             self.data.qpos[2] = UPRIGHT_TOUCHDOWN_ROOT_Z_M
@@ -358,9 +463,12 @@ class SingleGaitEnv:
 
             self.data.qvel[self.iface.qvel_indices] = dqvel_base
             # Movable slide joints remain strictly at q_slide = 0, qvel_slide = 0 (upright preload equilibrium)
-            mujoco.mj_forward(self.model, self.data)
+            if self.foot_variant_id != "B0":
+                align_grounded_root_z(self.model, self.data, target_min_clearance_m=GROUNDED_SOLE_TARGET_CLEARANCE_M)
+            else:
+                mujoco.mj_forward(self.model, self.data)
 
-            if reject_penetrating_pose and (perturbation is not None or bool(self.body_spec)):
+            if reject_penetrating_pose and needs_geom_guard:
                 ok, last_scan = is_pose_penetration_free(
                     self.model,
                     self.data,
@@ -377,7 +485,7 @@ class SingleGaitEnv:
                         )
                         v = min(violations, key=lambda item: item["dist_m"])
                         raise ValueError(
-                            f"Rejected penetrating reset pose ({self.condition_id} / {self.body_variant_id}): "
+                            f"Rejected penetrating reset pose ({self.condition_id} / {self.body_variant_id} / {self.foot_variant_id}): "
                             f"{v['pair']} {v['dist_m']:.6f} m"
                         )
                     continue
@@ -390,8 +498,16 @@ class SingleGaitEnv:
         action: np.ndarray,
         *,
         substep_observer: Callable[[mujoco.MjModel, mujoco.MjData, int], None] | None = None,
+        max_substeps_override: int | None = None,
     ) -> tuple[np.ndarray, float, bool, bool, dict[str, Any]]:
-        act_clipped = np.clip(np.asarray(action, dtype=np.float64), -1.0, 1.0)
+        act_arr = np.asarray(action, dtype=np.float64)
+        if act_arr.shape != (self._act_dim,):
+            raise ValueError(
+                f"Action dimension mismatch for foot_variant_id={self.foot_variant_id!r}: "
+                f"got shape {act_arr.shape}, expected ({self._act_dim},). "
+                f"Cross-dimension policies must never be silently zero-padded."
+            )
+        act_clipped = np.clip(act_arr, -1.0, 1.0)
         ctrl = ACTION_SCALE * act_clipped
         self.data.ctrl[:] = ctrl
 
@@ -409,20 +525,36 @@ class SingleGaitEnv:
         dt_phys = self.dt_phys
         h_idx = self.iface.hinge_dof_indices
         h_slice = slice(int(h_idx[0]), int(h_idx[-1]) + 1) if np.array_equal(h_idx, np.arange(h_idx[0], h_idx[-1] + 1)) else h_idx
+        has_ankle = self._act_dim > 17
         work_acc = 0.0
+        ankle_work_acc = 0.0
+        tau_b17_sq_acc = 0.0
+        tau_a4_sq_acc = 0.0
+        executed_substeps = 0
+        low_load_substeps = 0
+        lo_thresh_n = self.contact_rec.liftoff_bw_ratio * self.contact_rec.body_weight_n
 
-        for _ in range(self.frame_skip):
+        n_sub_target = self.frame_skip if max_substeps_override is None else int(max_substeps_override)
+        if n_sub_target <= 0 or n_sub_target > self.frame_skip:
+            raise ValueError(f"max_substeps_override must be in 1..{self.frame_skip}, got {n_sub_target}")
+
+        for _ in range(n_sub_target):
             mujoco.mj_step(self.model, self.data)
             if not (math.isfinite(float(self.data.qpos[0])) and math.isfinite(float(self.data.qvel[0]))):
                 if not (np.all(np.isfinite(self.data.qpos)) and np.all(np.isfinite(self.data.qvel))):
                     numerical_anomaly = True
                     break
 
+            executed_substeps += 1
+
             # Ensure site_xpos, subtree_com, and cdof match end-of-substep qpos(t+dt)
             mujoco.mj_kinematics(self.model, self.data)
             mujoco.mj_comPos(self.model, self.data)
 
             self.contact_rec.record_current_physics_step(self.model, self.data)
+            if (self.contact_rec.last_left_fz_n < lo_thresh_n) and (self.contact_rec.last_right_fz_n < lo_thresh_n):
+                low_load_substeps += 1
+
             slip_speeds = compute_foot_contact_tangential_slip_mps(
                 self.model,
                 self.data,
@@ -464,9 +596,19 @@ class SingleGaitEnv:
                 self._foot_center_trans_m["right"] += r_ctr_step
                 self._foot_slip_m["right"] += r_sl_step
 
-            # Positive mechanical work sum_j max(tau_j * qdot_j, 0) * dt_phys
-            pwr = self.data.qfrc_actuator[h_slice] * self.data.qvel[h_slice]
+            if l_hc and r_hc and (l_vt > 0.10) and (r_vt > 0.10):
+                self._bilat_sim_slip_steps += 1
+
+            # Positive mechanical work sum_j max(tau_j * qdot_j, 0) * dt_phys & actual torque logging
+            tau_h = self.data.qfrc_actuator[h_slice]
+            qv_h = self.data.qvel[h_slice]
+            pwr = tau_h * qv_h
             work_acc += float(np.sum(pwr[pwr > 0.0])) * dt_phys
+            tau_b17_sq_acc += float(np.mean(tau_h[:17] ** 2))
+            if has_ankle:
+                pwr_a = pwr[17:]
+                ankle_work_acc += float(np.sum(pwr_a[pwr_a > 0.0])) * dt_phys
+                tau_a4_sq_acc += float(np.mean(tau_h[17:] ** 2))
 
             if substep_observer is not None:
                 substep_observer(self.model, self.data, cur_ctrl_idx)
@@ -476,6 +618,9 @@ class SingleGaitEnv:
         self._prev_foot_xy["right"][0] = r_prev_x
         self._prev_foot_xy["right"][1] = r_prev_y
         self._pos_mech_work_j += work_acc
+        self._ankle_pos_mech_work_j += ankle_work_acc
+        self._tau_base17_sq_sum += tau_b17_sq_acc
+        self._tau_ankle4_sq_sum += tau_a4_sq_acc
 
         if not numerical_anomaly:
             if not (np.all(np.isfinite(self.data.qpos)) and np.all(np.isfinite(self.data.qvel))):
@@ -487,19 +632,40 @@ class SingleGaitEnv:
         if self.ctrl_step_count == TRANSIENT_CTRL_STEPS and not numerical_anomaly:
             self._com_x_at_steady_start = float(self.data.subtree_com[1, 0])
 
+        # Normalized per-axis control & rate penalties (maintaining exact 1/17 base-axis weight scale)
+        if not has_ankle:
+            cost_ctrl_base17 = 0.05 * float(np.mean(act_clipped**2))
+            cost_rate_base17 = 0.02 * float(np.mean((act_clipped - self.prev_action) ** 2))
+            cost_ctrl_ankle4 = 0.0
+            cost_rate_ankle4 = 0.0
+            cost_ctrl = cost_ctrl_base17
+            cost_rate = cost_rate_base17
+        else:
+            cost_ctrl_base17 = 0.05 * float(np.mean(act_clipped[:17] ** 2))
+            cost_rate_base17 = 0.02 * float(np.mean((act_clipped[:17] - self.prev_action[:17]) ** 2))
+            a_ankle_norm = ctrl[17:] / self._ctrl_max[17:]
+            a_ankle_prev_norm = (ACTION_SCALE * self.prev_action[17:]) / self._ctrl_max[17:]
+            cost_ctrl_ankle4 = (0.05 / 17.0) * float(np.sum(a_ankle_norm**2))
+            cost_rate_ankle4 = (0.02 / 17.0) * float(np.sum((a_ankle_norm - a_ankle_prev_norm) ** 2))
+            cost_ctrl = cost_ctrl_base17 + cost_ctrl_ankle4
+            cost_rate = cost_rate_base17 + cost_rate_ankle4
+
+        phi_t = (float(low_load_substeps) / float(executed_substeps)) if executed_substeps > 0 else 0.0
+        cost_flight = (self.flight_penalty_lambda * phi_t) if self.reward_id == "R1" else 0.0
+        self._phi_sum += phi_t
+
         if numerical_anomaly:
             vx, vy = 0.0, 0.0
             rew_vel, rew_alive = 0.0, 0.0
-            cost_ctrl = 0.05 * float(np.mean(act_clipped**2))
-            cost_rate = 0.02 * float(np.mean((act_clipped - self.prev_action) ** 2))
-            rew_total = -cost_ctrl - cost_rate
+            rew_total = (-cost_ctrl - cost_rate) if self.reward_id == "R0" else (-cost_ctrl - cost_rate - cost_flight)
             terminated = True
             truncated = False
             reason = "numerical_anomaly"
         else:
+            dt_step = self.dt_ctrl if max_substeps_override is None else (executed_substeps * dt_phys)
             com_xy_after = self.data.subtree_com[1, :2]
-            vx = float((com_xy_after[0] - com_xy_before[0]) / self.dt_ctrl)
-            vy = float((com_xy_after[1] - com_xy_before[1]) / self.dt_ctrl)
+            vx = float((com_xy_after[0] - com_xy_before[0]) / dt_step)
+            vy = float((com_xy_after[1] - com_xy_before[1]) / dt_step)
 
             # Approved P1 velocity reward (v* = 1.0 m/s, sigma_v = 0.25 m/s)
             r_vel_raw = math.exp(-(((vx - 1.0) ** 2) + 0.5 * (vy**2)) / (0.25**2))
@@ -518,9 +684,11 @@ class SingleGaitEnv:
                 reason = "fall_torso_tilt"
 
             rew_alive = 0.0 if terminated else 1.0
-            cost_ctrl = 0.05 * float(np.mean(act_clipped**2))
-            cost_rate = 0.02 * float(np.mean((act_clipped - self.prev_action) ** 2))
-            rew_total = rew_vel + rew_alive - cost_ctrl - cost_rate
+            rew_total = (
+                (rew_vel + rew_alive - cost_ctrl - cost_rate)
+                if self.reward_id == "R0"
+                else (rew_vel + rew_alive - cost_ctrl - cost_rate - cost_flight)
+            )
 
             truncated = (not terminated) and (self.ctrl_step_count >= MAX_EPISODE_CTRL_STEPS)
             if truncated:
@@ -534,6 +702,11 @@ class SingleGaitEnv:
         self._rew_sums["alive"] += rew_alive
         self._rew_sums["ctrl"] += cost_ctrl
         self._rew_sums["rate"] += cost_rate
+        self._rew_sums["ctrl_base17"] += cost_ctrl_base17
+        self._rew_sums["ctrl_ankle4"] += cost_ctrl_ankle4
+        self._rew_sums["rate_base17"] += cost_rate_base17
+        self._rew_sums["rate_ankle4"] += cost_rate_ankle4
+        self._rew_sums["flight"] += cost_flight
 
         self.prev_action = act_clipped.copy()
         obs = (
@@ -548,6 +721,9 @@ class SingleGaitEnv:
             truncated = False
             reason = "numerical_anomaly"
 
+        tau_b17_step_rms = math.sqrt(tau_b17_sq_acc / max(1, executed_substeps))
+        tau_a4_step_rms = math.sqrt(tau_a4_sq_acc / max(1, executed_substeps)) if has_ankle else 0.0
+
         info: dict[str, Any] = {
             "vx": vx,
             "vy": vy,
@@ -555,6 +731,16 @@ class SingleGaitEnv:
             "rew_alive": rew_alive,
             "cost_ctrl": cost_ctrl,
             "cost_rate": cost_rate,
+            "cost_ctrl_base17": cost_ctrl_base17,
+            "cost_ctrl_ankle4": cost_ctrl_ankle4,
+            "cost_rate_base17": cost_rate_base17,
+            "cost_rate_ankle4": cost_rate_ankle4,
+            "phi_low_load": phi_t,
+            "cost_flight": cost_flight,
+            "executed_substeps": executed_substeps,
+            "low_load_substeps": low_load_substeps,
+            "tau_base17_rms_nm": tau_b17_step_rms,
+            "tau_ankle4_rms_nm": tau_a4_step_rms,
             "numerical_anomaly": numerical_anomaly,
             "mujoco_warnings": warn_sum,
         }
@@ -567,7 +753,13 @@ class SingleGaitEnv:
     def build_episode_summary(
         self, reason: str, numerical_anomaly: bool, warn_sum: int
     ) -> GaitEpisodeMetrics:
-        surv_s = self.ctrl_step_count * self.dt_ctrl
+        p_steps = max(1, self.contact_rec.physics_steps)
+        is_exact_ctrl_grid = self.contact_rec.physics_steps == self.ctrl_step_count * self.frame_skip
+        surv_s = (
+            (self.ctrl_step_count * self.dt_ctrl)
+            if is_exact_ctrl_grid
+            else (self.contact_rec.physics_steps * self.dt_phys)
+        )
         com_now = self.data.subtree_com[1, :2] if not numerical_anomaly else self._com_xy_start
         fwd_m = float(com_now[0] - self._com_xy_start[0])
         lat_m = float(com_now[1] - self._com_xy_start[1])
@@ -579,7 +771,11 @@ class SingleGaitEnv:
             and math.isfinite(self._com_x_at_steady_start)
         )
         if steady_reached:
-            steady_dur = (self.ctrl_step_count - TRANSIENT_CTRL_STEPS) * self.dt_ctrl
+            steady_dur = (
+                ((self.ctrl_step_count - TRANSIENT_CTRL_STEPS) * self.dt_ctrl)
+                if is_exact_ctrl_grid
+                else max(self.dt_phys, surv_s - TRANSIENT_CTRL_STEPS * self.dt_ctrl)
+            )
             steady_fwd_m = float(com_now[0] - self._com_x_at_steady_start)
             mean_vx_steady = steady_fwd_m / steady_dur
         else:
@@ -649,6 +845,21 @@ class SingleGaitEnv:
             else math.nan
         )
 
+        bilat_low_frac = self.contact_rec.bilateral_low_load_steps / float(p_steps)
+        grazing_frac = self.contact_rec.grazing_0p02_to_0p05_steps / float(p_steps)
+        bilat_con_frac = self.contact_rec.bilateral_active_contact_steps / float(p_steps)
+        bilat_slip_frac = self._bilat_sim_slip_steps / float(p_steps)
+
+        diag_stag = bool(completed_10s and math.isfinite(mean_vx_steady) and abs(mean_vx_steady) < 0.15)
+        diag_shuf = bool(completed_10s and (alt_tds < 6 or slip_ratio > 0.60))
+        diag_drag = bool(
+            completed_10s
+            and math.isfinite(mean_vx_steady)
+            and mean_vx_steady >= 0.15
+            and (bilat_con_frac > 0.65 or bilat_slip_frac > 0.25)
+        )
+        diag_evade = bool(completed_10s and grazing_frac > 0.15)
+
         return GaitEpisodeMetrics(
             condition_id=self.condition_id,
             survival_time_s=surv_s,
@@ -669,6 +880,12 @@ class SingleGaitEnv:
             rew_alive_sum=self._rew_sums["alive"],
             cost_ctrl_sum=self._rew_sums["ctrl"],
             cost_rate_sum=self._rew_sums["rate"],
+            cost_ctrl_base17_sum=self._rew_sums["ctrl_base17"],
+            cost_ctrl_ankle4_sum=self._rew_sums["ctrl_ankle4"],
+            cost_rate_base17_sum=self._rew_sums["rate_base17"],
+            cost_rate_ankle4_sum=self._rew_sums["rate_ankle4"],
+            cost_flight_sum=self._rew_sums["flight"],
+            mean_phi_low_load=self._phi_sum / max(1, self.ctrl_step_count),
             left_touchdowns=len(l_tds),
             right_touchdowns=len(r_tds),
             alternating_touchdowns=alt_tds,
@@ -690,7 +907,18 @@ class SingleGaitEnv:
             left_foot_impulse_ns=self.contact_rec.cumulative_impulse_mag_ns["left_foot_floor"],
             right_foot_impulse_ns=self.contact_rec.cumulative_impulse_mag_ns["right_foot_floor"],
             positive_mechanical_work_j=self._pos_mech_work_j,
+            ankle_positive_mechanical_work_j=self._ankle_pos_mech_work_j,
+            tau_base17_rms_nm=math.sqrt(self._tau_base17_sq_sum / float(p_steps)),
+            tau_ankle4_rms_nm=math.sqrt(self._tau_ankle4_sq_sum / float(p_steps)) if self._act_dim > 17 else 0.0,
             cost_of_transport_mech=cot_mech,
+            bilateral_low_load_frac=bilat_low_frac,
+            grazing_0p02_to_0p05_frac=grazing_frac,
+            bilateral_contact_frac=bilat_con_frac,
+            bilateral_simultaneous_slip_frac=bilat_slip_frac,
+            diag_standing_stagnation=diag_stag,
+            diag_shuffling_sliding=diag_shuf,
+            diag_bilateral_dragging=diag_drag,
+            diag_micro_contact_evasion=diag_evade,
             is_gait_candidate=is_gait,
             locomotion_mode=mode,
         )
@@ -704,6 +932,9 @@ def _vec_worker_loop(
     auto_reset: bool,
     body_spec: dict[str, Any] | None = None,
     body_variant_id: str | None = None,
+    foot_variant_id: str | None = None,
+    reward_id: str | None = None,
+    flight_penalty_lambda: float | None = None,
     chest_arm_contact: bool = False,
     glute_thigh_contact: bool = False,
 ) -> None:
@@ -716,6 +947,9 @@ def _vec_worker_loop(
             glute_thigh_contact=glute_thigh_contact,
             body_spec=body_spec,
             body_variant_id=body_variant_id,
+            foot_variant_id=foot_variant_id,
+            reward_id=reward_id,
+            flight_penalty_lambda=flight_penalty_lambda,
             _skip_initial_variant_check=True,
         )
         for _ in env_indices
@@ -783,16 +1017,27 @@ class ParallelGaitVecEnv:
         *,
         body_spec: dict[str, Any] | None = None,
         body_variant_id: str | None = None,
+        foot_variant_id: str | None = None,
+        reward_id: str | None = None,
+        flight_penalty_lambda: float | None = None,
         chest_arm_contact: bool = False,
         glute_thigh_contact: bool = False,
     ) -> None:
         self.condition_id = condition_id
         self.num_envs = num_envs
         self.n_workers = min(max(1, n_workers), num_envs)
-        self.obs_dim = 62
-        self.act_dim = 17
 
-        # Validate & run Requirement A initial check once in parent before spawning worker processes
+        resolved_fid, resolved_fspec = resolve_foot_variant(foot_variant_id)
+        resolved_rid, resolved_lam, resolved_rspec = resolve_reward_config(reward_id, flight_penalty_lambda)
+        self.foot_variant_id: str = resolved_fid
+        self.foot_spec: dict[str, Any] = resolved_fspec
+        self.reward_id: str = resolved_rid
+        self.flight_penalty_lambda: float = resolved_lam
+        self.reward_spec: dict[str, Any] = resolved_rspec
+        self.obs_dim: int = int(resolved_fspec["obs_dim"])
+        self.act_dim: int = int(resolved_fspec["act_dim"])
+
+        # Validate & run initial penetration check once in parent before spawning worker processes
         cfg = load_config()
         dt_phys = float(cfg["control_and_logging"]["physics_timestep_s"])
         _, resolved_vid, norm_spec, xml_sha256 = build_body_condition_xml(
@@ -803,6 +1048,7 @@ class ParallelGaitVecEnv:
             glute_thigh_contact=glute_thigh_contact,
             body_spec=body_spec,
             body_variant_id=body_variant_id,
+            foot_variant_id=resolved_fid,
             run_initial_check=True,
         )
         self.body_variant_id: str = resolved_vid
@@ -839,6 +1085,9 @@ class ParallelGaitVecEnv:
                     auto_reset,
                     self.body_spec,
                     self.body_variant_id,
+                    self.foot_variant_id,
+                    self.reward_id,
+                    self.flight_penalty_lambda,
                     chest_arm_contact,
                     glute_thigh_contact,
                 ),
@@ -915,16 +1164,24 @@ def verify_parallel_bit_exactness(
     *,
     body_spec: dict[str, Any] | None = None,
     body_variant_id: str | None = None,
+    foot_variant_id: str | None = None,
+    reward_id: str | None = None,
+    flight_penalty_lambda: float | None = None,
 ) -> dict[str, Any]:
     """Empirically verify bit-exact agreement (0.0 diff) between parallel worker rollout and serial mj_step."""
     cfg = load_config()
     resolved_vid, norm_spec = resolve_body_variant(body_spec, body_variant_id)
+    resolved_fid, _ = resolve_foot_variant(foot_variant_id)
+    resolved_rid, resolved_lam, _ = resolve_reward_config(reward_id, flight_penalty_lambda)
     serial_envs = [
         SingleGaitEnv(
             condition_id=condition_id,
             cfg=cfg,
             body_spec=norm_spec,
             body_variant_id=resolved_vid,
+            foot_variant_id=resolved_fid,
+            reward_id=resolved_rid,
+            flight_penalty_lambda=resolved_lam if resolved_rid == "R1" else None,
             _skip_initial_variant_check=(idx > 0),
         )
         for idx in range(num_envs)
@@ -942,7 +1199,11 @@ def verify_parallel_bit_exactness(
         auto_reset=True,
         body_spec=norm_spec,
         body_variant_id=resolved_vid,
+        foot_variant_id=resolved_fid,
+        reward_id=resolved_rid,
+        flight_penalty_lambda=resolved_lam if resolved_rid == "R1" else None,
     )
+    act_dim = serial_envs[0].act_dim
     try:
         obs_vec = vec_env.reset()
         obs_ser = np.stack(
@@ -954,7 +1215,7 @@ def verify_parallel_bit_exactness(
 
         act_rng = np.random.default_rng(base_seed + 99991)
         for _ in range(n_ctrl_steps):
-            acts = act_rng.uniform(-1.0, 1.0, size=(num_envs, 17))
+            acts = act_rng.uniform(-1.0, 1.0, size=(num_envs, act_dim))
             obs_vec, rew_vec, _, _, _ = vec_env.step(acts)
 
             obs_s_list = []
@@ -991,6 +1252,10 @@ def verify_parallel_bit_exactness(
         "condition_id": condition_id,
         "body_variant_id": resolved_vid,
         "body_spec": norm_spec,
+        "foot_variant_id": resolved_fid,
+        "reward_id": resolved_rid,
+        "obs_dim": serial_envs[0].obs_dim,
+        "act_dim": act_dim,
         "xml_sha256": serial_envs[0].xml_sha256,
         "num_envs": num_envs,
         "n_workers": n_workers,
@@ -1019,6 +1284,7 @@ def run_open_loop_torque_replay_detailed(
     zero_pad_start_abs_s: float = math.nan,
     body_spec: dict[str, Any] | None = None,
     body_variant_id: str | None = None,
+    foot_variant_id: str | None = None,
 ) -> dict[str, Any]:
     """Replay identical 134 control steps (2.010 s = 2,010 physics steps) across conditions.
 
@@ -1033,6 +1299,7 @@ def run_open_loop_torque_replay_detailed(
     """
     cfg = load_config()
     resolved_vid, norm_spec = resolve_body_variant(body_spec, body_variant_id)
+    resolved_fid, _ = resolve_foot_variant(foot_variant_id)
     norm_spec_json = canonical_body_spec_json(norm_spec)
     n_steps = int(ctrl_sequence_134x17.shape[0])
     assert n_steps == TRANSIENT_CTRL_STEPS, f"Expected 134 control steps (2.010 s), got {n_steps}"
@@ -1043,9 +1310,10 @@ def run_open_loop_torque_replay_detailed(
             cfg=cfg,
             body_spec=norm_spec,
             body_variant_id=resolved_vid,
+            foot_variant_id=resolved_fid,
         )
         mujoco.mj_resetData(env.model, env.data)
-        # Copy identical B0 base qpos (root 7 + 17 hinges) and qvel (root 6 + 17 hinges)
+        # Copy identical skeletal qpos (root 7 + n_hinges) and qvel (root 6 + n_hinges)
         env.data.qpos[:7] = base_init_qpos_24[:7]
         for idx_h, adr in enumerate(env.hinge_qpos_adrs):
             env.data.qpos[adr] = base_init_qpos_24[7 + idx_h]
@@ -1121,6 +1389,7 @@ def run_open_loop_torque_replay_detailed(
                 "condition_id": cid,
                 "eval_body_variant_id": resolved_vid,
                 "eval_body_spec_json": norm_spec_json,
+                "eval_foot_variant_id": resolved_fid,
                 "eval_xml_sha256": cond_xml_sha,
                 "source_eval_seed": int(source_eval_seed),
                 "source_window_type": source_window_type,
@@ -1193,6 +1462,7 @@ def run_open_loop_torque_replay_detailed(
             interaction_summary = {
                 "eval_body_variant_id": resolved_vid,
                 "eval_body_spec_json": norm_spec_json,
+                "eval_foot_variant_id": resolved_fid,
                 "common_4cond_prefall_steps_1ms": int(common_4_steps),
                 "common_4cond_prefall_duration_s": float(common_4_dur_s),
                 "zero_pad_used": bool(zero_pad_used),
@@ -1211,6 +1481,7 @@ def run_open_loop_torque_replay_detailed(
             interaction_summary = {
                 "eval_body_variant_id": resolved_vid,
                 "eval_body_spec_json": norm_spec_json,
+                "eval_foot_variant_id": resolved_fid,
                 "common_4cond_prefall_steps_1ms": 0,
                 "common_4cond_prefall_duration_s": 0.0,
                 "zero_pad_used": bool(zero_pad_used),
@@ -1229,6 +1500,7 @@ def run_open_loop_torque_replay_detailed(
         interaction_summary = {
             "eval_body_variant_id": resolved_vid,
             "eval_body_spec_json": norm_spec_json,
+            "eval_foot_variant_id": resolved_fid,
             "common_4cond_prefall_steps_1ms": 0,
             "sync_rms_norm_mm": math.nan,
         }
@@ -1269,6 +1541,7 @@ def render_policy_video_mp4(
     height: int = 480,
     body_spec: dict[str, Any] | None = None,
     body_variant_id: str | None = None,
+    foot_variant_id: str | None = None,
 ) -> dict[str, Any]:
     """Render deterministic evaluation rollout to H.264 MP4 via headless MuJoCo EGL + PyAV."""
     os.environ.setdefault("MUJOCO_GL", "egl")
@@ -1279,6 +1552,7 @@ def render_policy_video_mp4(
         condition_id=condition_id,
         body_spec=body_spec,
         body_variant_id=body_variant_id,
+        foot_variant_id=foot_variant_id,
     )
     rng = np.random.default_rng(seed_eval)
     obs = env.reset(rng=rng)

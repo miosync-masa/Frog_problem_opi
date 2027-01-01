@@ -65,6 +65,20 @@ BASE_ACTUATOR_NAMES: tuple[str, ...] = (
     "left_elbow",
 )
 
+ANKLE_HINGE_JOINT_NAMES: tuple[str, ...] = (
+    "right_ankle_y",
+    "right_ankle_x",
+    "left_ankle_y",
+    "left_ankle_x",
+)
+
+ANKLE_ACTUATOR_NAMES: tuple[str, ...] = (
+    "right_ankle_y",
+    "right_ankle_x",
+    "left_ankle_y",
+    "left_ankle_x",
+)
+
 ARM_GEOM_NAMES: frozenset[str] = frozenset(
     {"right_uarm1", "right_larm", "right_hand", "left_uarm1", "left_larm", "left_hand"}
 )
@@ -73,13 +87,13 @@ THIGH_GEOM_NAMES: frozenset[str] = frozenset({"right_thigh1", "left_thigh1"})
 
 @dataclass(frozen=True)
 class ConditionInvariantInterface:
-    """Maps any M0..M5 model onto identical B0 base-humanoid observation & actuator indices.
+    """Maps any M0..M5 model onto identical base-humanoid (+ optional 4-DOF ankle) observation & actuator indices.
 
     Note on leakage prevention (P1/P2):
     - Core proprioceptive mode (`include_cinert_cvel_act_ext=False`, plus optional `prev_action`)
-      reads ONLY base joint `qpos`/`qvel` (45 dims, or 62 dims with `prev_action`). This strictly
-      prevents any indirect leakage of load displacements through MuJoCo's `data.cinert` / `data.cvel`
-      (which are referenced to `data.subtree_com[1]`, the whole-system CoM).
+      reads ONLY skeletal joint `qpos`/`qvel` (45/62 dims on 17-DOF B0/B1-L; 53/74 dims on 21-DOF S-A/B1).
+      This strictly prevents any indirect leakage of chest/glute load displacements through MuJoCo's
+      `data.cinert` / `data.cvel` (which are referenced to `data.subtree_com[1]`, the whole-system CoM).
     """
 
     obs_names: tuple[str, ...]
@@ -89,6 +103,7 @@ class ConditionInvariantInterface:
     qvel_indices: np.ndarray
     hinge_dof_indices: np.ndarray
     base_body_ids: np.ndarray
+    hinge_joint_names: tuple[str, ...] = BASE_HINGE_JOINT_NAMES
 
     @classmethod
     def from_model(
@@ -104,6 +119,15 @@ class ConditionInvariantInterface:
         root_qadr = int(model.jnt_qposadr[root_jid])
         root_dadr = int(model.jnt_dofadr[root_jid])
 
+        ankle_present = [
+            mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, jn) >= 0 for jn in ANKLE_HINGE_JOINT_NAMES
+        ]
+        if any(ankle_present) and not all(ankle_present):
+            raise ValueError(f"Partial ankle joint configuration detected: {dict(zip(ANKLE_HINGE_JOINT_NAMES, ankle_present))}")
+        has_ankle = all(ankle_present)
+        active_hinges = BASE_HINGE_JOINT_NAMES + ANKLE_HINGE_JOINT_NAMES if has_ankle else BASE_HINGE_JOINT_NAMES
+        expected_actuators = BASE_ACTUATOR_NAMES + ANKLE_ACTUATOR_NAMES if has_ankle else BASE_ACTUATOR_NAMES
+
         qpos_idx: list[int] = []
         obs_names: list[str] = []
 
@@ -113,10 +137,10 @@ class ConditionInvariantInterface:
             qpos_idx.append(root_qadr + offset)
             obs_names.append(f"qpos:{root_q_labels[offset]}")
 
-        for jname in BASE_HINGE_JOINT_NAMES:
+        for jname in active_hinges:
             jid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, jname)
             if jid < 0:
-                raise ValueError(f"Missing base joint {jname!r}")
+                raise ValueError(f"Missing joint {jname!r}")
             qpos_idx.append(int(model.jnt_qposadr[jid]))
             obs_names.append(f"qpos:{jname}")
 
@@ -127,14 +151,14 @@ class ConditionInvariantInterface:
             obs_names.append(f"qvel:{root_v_labels[offset]}")
 
         hinge_dofs: list[int] = []
-        for jname in BASE_HINGE_JOINT_NAMES:
+        for jname in active_hinges:
             jid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, jname)
             dadr = int(model.jnt_dofadr[jid])
             qvel_idx.append(dadr)
             hinge_dofs.append(dadr)
             obs_names.append(f"qvel:{jname}")
 
-        proprio_prev_names = tuple(obs_names + [f"prev_act:{a}" for a in BASE_ACTUATOR_NAMES])
+        proprio_prev_names = tuple(obs_names + [f"prev_act:{a}" for a in expected_actuators])
 
         body_ids: list[int] = []
         for bname in BASE_BODY_NAMES:
@@ -150,7 +174,7 @@ class ConditionInvariantInterface:
             for bname in BASE_BODY_NAMES:
                 for k in range(6):
                     obs_names.append(f"cvel:{bname}[{k}]")
-            for jname in BASE_HINGE_JOINT_NAMES:
+            for jname in active_hinges:
                 obs_names.append(f"qfrc_actuator:{jname}")
             for bname in BASE_BODY_NAMES:
                 for k in range(6):
@@ -160,9 +184,9 @@ class ConditionInvariantInterface:
         for aid in range(model.nu):
             aname = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, aid)
             act_names.append(aname or f"act_{aid}")
-        if tuple(act_names) != BASE_ACTUATOR_NAMES:
+        if tuple(act_names) != expected_actuators:
             raise ValueError(
-                f"Actuator names/order mismatch: got {act_names}, expected {list(BASE_ACTUATOR_NAMES)}"
+                f"Actuator names/order mismatch: got {act_names}, expected {list(expected_actuators)}"
             )
 
         return cls(
@@ -173,6 +197,7 @@ class ConditionInvariantInterface:
             qvel_indices=np.array(qvel_idx, dtype=np.int64),
             hinge_dof_indices=np.array(hinge_dofs, dtype=np.int64),
             base_body_ids=np.array(body_ids, dtype=np.int64),
+            hinge_joint_names=active_hinges,
         )
 
     def extract_obs(
@@ -243,6 +268,11 @@ class PhysicsStepContactRecorder:
     liftoff_events_s: list[tuple[str, float]] = field(default_factory=list)
     flight_steps_30ms_detected: bool = False
     _both_air_count: int = 0
+    last_left_fz_n: float = 0.0
+    last_right_fz_n: float = 0.0
+    bilateral_low_load_steps: int = 0
+    grazing_0p02_to_0p05_steps: int = 0
+    bilateral_active_contact_steps: int = 0
     _geom_channel_lookup: dict[tuple[int, int], tuple[str, float]] | None = field(default=None, repr=False)
     _added_col_gids: frozenset[int] = field(default_factory=frozenset, repr=False)
     _wrench_buf: np.ndarray = field(default_factory=lambda: np.zeros(6, dtype=np.float64), repr=False)
@@ -278,6 +308,19 @@ class PhysicsStepContactRecorder:
         _reg(floor_id, _gid("left_foot"), "left_foot_floor")
         _reg(floor_id, _gid("right_foot"), "right_foot_floor")
 
+        # Also bind all non-visual collision geoms attached to body 'left_foot' or 'right_foot'
+        l_fbid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "left_foot"))
+        r_fbid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "right_foot"))
+        for g_idx in range(model.ngeom):
+            gname = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g_idx) or ""
+            if gname.endswith("_vis"):
+                continue
+            b_idx = int(model.geom_bodyid[g_idx])
+            if l_fbid >= 0 and b_idx == l_fbid:
+                _reg(floor_id, g_idx, "left_foot_floor")
+            elif r_fbid >= 0 and b_idx == r_fbid:
+                _reg(floor_id, g_idx, "right_foot_floor")
+
         lc_id, rc_id = _gid("left_chest_geom"), _gid("right_chest_geom")
         for ag_name in ARM_GEOM_NAMES:
             ag_id = _gid(ag_name)
@@ -304,6 +347,8 @@ class PhysicsStepContactRecorder:
         ncon = int(data.ncon)
         l_fz = 0.0
         r_fz = 0.0
+        l_has_con = False
+        r_has_con = False
         step_force_mag: dict[str, float] = {ch: 0.0 for ch in CONTACT_CHANNELS}
 
         if ncon > 0:
@@ -323,6 +368,11 @@ class PhysicsStepContactRecorder:
                     channel, sign = "added_leakage", 1.0
                 else:
                     continue
+
+                if channel == "left_foot_floor":
+                    l_has_con = True
+                elif channel == "right_foot_floor":
+                    r_has_con = True
 
                 mujoco.mj_contactForce(model, data, cid, wrench)
                 w0 = float(wrench[0])
@@ -352,6 +402,11 @@ class PhysicsStepContactRecorder:
             l_fz = step_force_z.get("left_foot_floor", 0.0)
             r_fz = step_force_z.get("right_foot_floor", 0.0)
 
+        self.last_left_fz_n = l_fz
+        self.last_right_fz_n = r_fz
+        if l_has_con and r_has_con:
+            self.bilateral_active_contact_steps += 1
+
         # Update 30 ms touchdown / liftoff / flight state machine at physics-step resolution
         hold_steps = max(1, int(round(self.hold_duration_s / dt_s)))
         td_thresh = self.touchdown_bw_ratio * self.body_weight_n
@@ -380,11 +435,14 @@ class PhysicsStepContactRecorder:
                     self._below_lo_count[side] = 0
 
         if (l_fz < lo_thresh) and (r_fz < lo_thresh):
+            self.bilateral_low_load_steps += 1
             self._both_air_count += 1
             if self._both_air_count >= hold_steps:
                 self.flight_steps_30ms_detected = True
         else:
             self._both_air_count = 0
+            if max(l_fz, r_fz) <= td_thresh:
+                self.grazing_0p02_to_0p05_steps += 1
 
         return step_force_mag
 
@@ -502,28 +560,31 @@ def compute_torso_tilt_rad(model: mujoco.MjModel, data: mujoco.MjData) -> float:
 
 
 def compute_foot_vertical_grf_n(model: mujoco.MjModel, data: mujoco.MjData) -> dict[str, float]:
-    """Sum world +z vertical floor contact force on left_foot and right_foot geoms (N)."""
-    floor_gid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "floor")
-    foot_gids = {
-        "left": mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "left_foot"),
-        "right": mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "right_foot"),
-    }
+    """Sum world +z vertical floor contact force across all collision geoms of left_foot and right_foot (N)."""
+    floor_gid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "floor"))
+    l_fgid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "left_foot"))
+    r_fgid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "right_foot"))
+    l_fbid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "left_foot"))
+    r_fbid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "right_foot"))
     fz = {"left": 0.0, "right": 0.0}
     wrench = np.zeros(6, dtype=np.float64)
 
     for cid in range(data.ncon):
         con = data.contact[cid]
         g1, g2 = int(con.geom1), int(con.geom2)
-        side_hit = None
-        sign_on_foot = 0.0
-        for side, fgid in foot_gids.items():
-            if g1 == floor_gid and g2 == fgid:
-                side_hit = side
-                sign_on_foot = 1.0
-            elif g2 == floor_gid and g1 == fgid:
-                side_hit = side
-                sign_on_foot = -1.0
-        if side_hit is None:
+        if g1 == floor_gid:
+            other, sign_on_foot = g2, 1.0
+        elif g2 == floor_gid:
+            other, sign_on_foot = g1, -1.0
+        else:
+            continue
+
+        other_bid = int(model.geom_bodyid[other])
+        if other == l_fgid or (l_fbid >= 0 and other_bid == l_fbid):
+            side_hit = "left"
+        elif other == r_fgid or (r_fbid >= 0 and other_bid == r_fbid):
+            side_hit = "right"
+        else:
             continue
 
         mujoco.mj_contactForce(model, data, cid, wrench)
@@ -575,10 +636,18 @@ def compute_foot_contact_tangential_slip_mps(
         con = data.contact[cid]
         g1 = int(con.geom1)
         g2 = int(con.geom2)
-        if (g1 == floor_gid and g2 == l_fgid) or (g2 == floor_gid and g1 == l_fgid):
+        if g1 == floor_gid:
+            other = g2
+        elif g2 == floor_gid:
+            other = g1
+        else:
+            continue
+
+        other_bid = int(model.geom_bodyid[other])
+        if other == l_fgid or (l_fbid >= 0 and other_bid == l_fbid):
             is_left = True
             fbid = l_fbid
-        elif (g1 == floor_gid and g2 == r_fgid) or (g2 == floor_gid and g1 == r_fgid):
+        elif other == r_fgid or (r_fbid >= 0 and other_bid == r_fbid):
             is_left = False
             fbid = r_fbid
         else:

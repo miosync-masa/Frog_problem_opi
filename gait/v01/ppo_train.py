@@ -24,6 +24,11 @@ from body_variants import (
     normalize_body_spec,
     resolve_body_variant,
 )
+from foot_variants import (
+    canonical_foot_spec_json,
+    resolve_foot_variant,
+    resolve_reward_config,
+)
 from gait_env import (
     ACTION_SCALE,
     GaitEpisodeMetrics,
@@ -37,6 +42,7 @@ from gait_env import (
     verify_parallel_bit_exactness,
 )
 from generate_models import V01_DIR, load_config
+from observables import ConditionInvariantInterface
 
 FULL_BUDGET_UPDATES: int = 1221       # 1221 * 8192 = 10,002,432 control steps / seed
 SMOKE_BUDGET_UPDATES: int = 25        # 25 * 8192 = 204,800 control steps
@@ -186,10 +192,15 @@ def save_atomic_checkpoint(
     is_smoke_only: bool,
     body_variant_id: str | None = None,
     body_spec: dict[str, Any] | None = None,
+    foot_variant_id: str | None = None,
+    reward_id: str | None = None,
+    flight_penalty_lambda: float | None = None,
     train_xml_sha256: str | None = None,
     train_xml_gen_settings: dict[str, Any] | None = None,
 ) -> None:
     resolved_vid, norm_spec = resolve_body_variant(body_spec, body_variant_id)
+    resolved_fid, resolved_fspec = resolve_foot_variant(foot_variant_id)
+    resolved_rid, resolved_lam, resolved_rspec = resolve_reward_config(reward_id, flight_penalty_lambda)
     gen_settings = dict(DEFAULT_TRAIN_XML_GEN_SETTINGS)
     if train_xml_gen_settings is not None:
         gen_settings.update(
@@ -203,24 +214,51 @@ def save_atomic_checkpoint(
                 ),
             }
         )
-    _, _, _, computed_sha = build_body_condition_xml(
+    xml_str, _, _, computed_sha = build_body_condition_xml(
         condition_id,
         timestep_s=float(gen_settings["timestep_s"]),
         chest_arm_contact=bool(gen_settings["chest_arm_contact"]),
         glute_thigh_contact=bool(gen_settings["glute_thigh_contact"]),
         body_spec=norm_spec,
         body_variant_id=resolved_vid,
-        run_initial_check=bool(norm_spec),
+        foot_variant_id=resolved_fid,
+        run_initial_check=bool(norm_spec) or (resolved_fid != "B0"),
     )
     if train_xml_sha256 is not None and str(train_xml_sha256) != computed_sha:
         raise ValueError(
             f"Provided train_xml_sha256 {train_xml_sha256} does not match generated training XML {computed_sha}"
         )
 
+    import mujoco as _mj
+
+    _m = _mj.MjModel.from_xml_string(xml_str)
+    _iface = ConditionInvariantInterface.from_model(_m)
+    obs_dim_expected = len(_iface.proprio_with_prev_act_names)
+    act_dim_expected = len(_iface.actuator_names)
+    state_dict_cpu = {k: v.detach().cpu() for k, v in model.state_dict().items()}
+    model_obs_dim = int(state_dict_cpu["critic.0.weight"].shape[1])
+    model_act_dim = int(state_dict_cpu["actor_logstd"].shape[1])
+    if model_obs_dim != obs_dim_expected or model_act_dim != act_dim_expected:
+        raise ValueError(
+            f"Model dimension ({model_obs_dim}, {model_act_dim}) does not match "
+            f"{resolved_fid} interface ({obs_dim_expected}, {act_dim_expected})"
+        )
+    if tuple(obs_rms.mean.shape) != (obs_dim_expected,):
+        raise ValueError(f"obs_rms shape {obs_rms.mean.shape} does not match ({obs_dim_expected},)")
+
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "series_id": "gait-v01",
-        "base_id": "B0",
+        "base_id": resolved_fid,
+        "foot_variant_id": resolved_fid,
+        "foot_spec": resolved_fspec,
+        "reward_id": resolved_rid,
+        "flight_penalty_lambda": resolved_lam,
+        "reward_spec": resolved_rspec,
+        "obs_dim": obs_dim_expected,
+        "act_dim": act_dim_expected,
+        "obs_names": list(_iface.proprio_with_prev_act_names),
+        "actuator_names": list(_iface.actuator_names),
         "condition_id": str(condition_id),
         "train_condition": str(condition_id),
         "body_variant_id": resolved_vid,
@@ -232,10 +270,19 @@ def save_atomic_checkpoint(
         "update_idx": int(update_idx),
         "control_steps": int(control_steps),
         "is_smoke_only_do_not_reuse": bool(is_smoke_only),
-        "model_state_dict": {k: v.detach().cpu() for k, v in model.state_dict().items()},
+        "model_state_dict": state_dict_cpu,
         "obs_rms_state": obs_rms.state_dict(),
     }
     torch.save(payload, path)
+
+
+def _infer_ckpt_obs_act_dims(ckpt_meta: dict[str, Any]) -> tuple[int, int]:
+    if "obs_dim" in ckpt_meta and "act_dim" in ckpt_meta:
+        return int(ckpt_meta["obs_dim"]), int(ckpt_meta["act_dim"])
+    sd = ckpt_meta.get("model_state_dict", {})
+    if "critic.0.weight" in sd and "actor_logstd" in sd:
+        return int(sd["critic.0.weight"].shape[1]), int(sd["actor_logstd"].shape[1])
+    return 62, 17
 
 
 def extract_checkpoint_body_metadata(
@@ -244,15 +291,25 @@ def extract_checkpoint_body_metadata(
     cfg: dict[str, Any] | None = None,
     verify_train_xml: bool = True,
 ) -> dict[str, Any]:
-    """Extract immutable training body provenance from a checkpoint without mutating ckpt_meta.
+    """Extract immutable training body/foot/reward provenance from a checkpoint without mutating ckpt_meta.
 
     Legacy checkpoints lacking body keys are explicitly marked 'legacy_unrecorded_assumed_B0'
-    and treated as conventional B0 ('baseline', {}). Recorded checkpoints verify train_xml_sha256
-    strictly against the training M-condition and training XML generation settings.
+    and treated as conventional B0 ('baseline', {}, foot_variant_id='B0', reward_id='R0').
+    Recorded checkpoints verify train_xml_sha256 strictly against the training M-condition,
+    foot_variant_id, and training XML generation settings.
     """
     body_keys = ("body_variant_id", "body_spec", "train_xml_sha256", "body_provenance")
     has_any_body_key = any(k in ckpt_meta for k in body_keys)
     train_cond = str(ckpt_meta.get("train_condition", ckpt_meta.get("condition_id", "M1")))
+    obs_dim, act_dim = _infer_ckpt_obs_act_dims(ckpt_meta)
+
+    raw_fid = ckpt_meta.get("foot_variant_id", "B0")
+    resolved_fid, resolved_fspec = resolve_foot_variant(raw_fid)
+    raw_rid = ckpt_meta.get("reward_id", "R0")
+    raw_lam = ckpt_meta.get("flight_penalty_lambda", None)
+    resolved_rid, resolved_lam, resolved_rspec = resolve_reward_config(
+        raw_rid, raw_lam if raw_rid == "R1" else None
+    )
 
     if not has_any_body_key:
         return {
@@ -260,6 +317,14 @@ def extract_checkpoint_body_metadata(
             "train_body_spec": {},
             "train_body_spec_json": "{}",
             "train_body_provenance": "legacy_unrecorded_assumed_B0",
+            "train_foot_variant_id": "B0",
+            "train_foot_spec": copy.deepcopy(resolved_fspec),
+            "train_foot_spec_json": canonical_foot_spec_json("B0"),
+            "train_reward_id": "R0",
+            "train_flight_penalty_lambda": 0.0,
+            "train_reward_spec": resolved_rspec,
+            "train_obs_dim": obs_dim,
+            "train_act_dim": act_dim,
             "train_condition": train_cond,
             "train_xml_gen_settings": dict(DEFAULT_TRAIN_XML_GEN_SETTINGS),
             "train_xml_sha256": None,
@@ -296,12 +361,14 @@ def extract_checkpoint_body_metadata(
             glute_thigh_contact=bool(gen_settings["glute_thigh_contact"]),
             body_spec=norm_spec,
             body_variant_id=resolved_vid,
-            run_initial_check=bool(norm_spec),
+            foot_variant_id=resolved_fid,
+            run_initial_check=bool(norm_spec) or (resolved_fid != "B0"),
         )
         if expected_sha != recorded_sha:
             raise ValueError(
                 f"Checkpoint train_xml_sha256 mismatch for train_condition={train_cond!r}, "
-                f"body_variant_id={resolved_vid!r}: recorded={recorded_sha}, recomputed={expected_sha}"
+                f"body_variant_id={resolved_vid!r}, foot_variant_id={resolved_fid!r}: "
+                f"recorded={recorded_sha}, recomputed={expected_sha}"
             )
         verified = True
 
@@ -310,6 +377,14 @@ def extract_checkpoint_body_metadata(
         "train_body_spec": norm_spec,
         "train_body_spec_json": canonical_body_spec_json(norm_spec),
         "train_body_provenance": str(ckpt_meta.get("body_provenance", "recorded")),
+        "train_foot_variant_id": resolved_fid,
+        "train_foot_spec": resolved_fspec,
+        "train_foot_spec_json": canonical_foot_spec_json(resolved_fid),
+        "train_reward_id": resolved_rid,
+        "train_flight_penalty_lambda": resolved_lam,
+        "train_reward_spec": resolved_rspec,
+        "train_obs_dim": obs_dim,
+        "train_act_dim": act_dim,
         "train_condition": train_cond,
         "train_xml_gen_settings": gen_settings,
         "train_xml_sha256": recorded_sha,
@@ -322,26 +397,47 @@ def resolve_eval_body_context(
     *,
     requested_body_spec: dict[str, Any] | None = None,
     requested_body_variant_id: str | None = None,
+    requested_foot_variant_id: str | None = None,
     allow_body_transfer: bool = False,
     cfg: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Resolve evaluation body variant under Strict (default) or Transfer (explicit opt-in) mode.
+    """Resolve evaluation body and foot variant under Strict (default) or Transfer (explicit opt-in) mode.
 
-    - Strict (allow_body_transfer=False): auto-restores checkpoint body when unspecified; rejects
-      any mismatch against explicit requested_body_spec or requested_body_variant_id. Verifies
-      train_xml_sha256 using the training M-condition and generation settings (never comparing
-      evaluation M-condition XMLs directly against train_xml_sha256).
-    - Transfer (allow_body_transfer=True): allows evaluating on a distinct target body variant while
-      preserving immutable training-source provenance separately from evaluation-target records.
+    - Strict (allow_body_transfer=False): auto-restores checkpoint body and foot variant when unspecified;
+      rejects any mismatch against explicit requested_body_spec, requested_body_variant_id, or requested_foot_variant_id.
+    - Transfer (allow_body_transfer=True): allows evaluating on a distinct target body/foot variant ONLY when
+      observation and action dimensions match (cross-dimension 17<->21 zero-padding is unconditionally forbidden).
     """
     src = extract_checkpoint_body_metadata(ckpt_meta, cfg=cfg, verify_train_xml=True)
-    has_explicit_request = (requested_body_spec is not None) or (requested_body_variant_id is not None)
+    has_explicit_body = (requested_body_spec is not None) or (requested_body_variant_id is not None)
+    has_explicit_foot = requested_foot_variant_id is not None
+
+    if has_explicit_foot:
+        eval_fid, eval_fspec = resolve_foot_variant(requested_foot_variant_id)
+    else:
+        eval_fid = src["train_foot_variant_id"]
+        eval_fspec = copy.deepcopy(src["train_foot_spec"])
+
+    # Unconditional dimension guard: never zero-pad or truncate across 62/17 <-> 74/21
+    if int(eval_fspec["obs_dim"]) != int(src["train_obs_dim"]) or int(eval_fspec["act_dim"]) != int(
+        src["train_act_dim"]
+    ):
+        raise ValueError(
+            f"Cross-dimension policy transfer is forbidden (no silent zero-padding): checkpoint was trained on "
+            f"foot_variant_id={src['train_foot_variant_id']!r} (obs={src['train_obs_dim']}, act={src['train_act_dim']}), "
+            f"cannot evaluate on foot_variant_id={eval_fid!r} (obs={eval_fspec['obs_dim']}, act={eval_fspec['act_dim']})."
+        )
 
     if not allow_body_transfer:
-        if not has_explicit_request:
+        if has_explicit_foot and eval_fid != src["train_foot_variant_id"]:
+            raise ValueError(
+                f"Strict foot_variant_id mismatch: checkpoint has {src['train_foot_variant_id']!r}, "
+                f"requested {eval_fid!r}. Enable Transfer mode explicitly for same-dimension foot transfer."
+            )
+        if not has_explicit_body:
             eval_vid = src["train_body_variant_id"]
             eval_spec = copy.deepcopy(src["train_body_spec"])
-            eval_mode = "strict_auto_restored"
+            eval_mode = "strict_matched" if has_explicit_foot else "strict_auto_restored"
         else:
             clean_req_id = requested_body_variant_id.strip() if isinstance(requested_body_variant_id, str) else None
             if requested_body_variant_id is not None and not clean_req_id:
@@ -365,12 +461,16 @@ def resolve_eval_body_context(
             eval_vid, eval_spec = req_vid, req_spec
             eval_mode = "strict_matched"
     else:
-        if not has_explicit_request:
+        if not has_explicit_body:
             eval_vid = src["train_body_variant_id"]
             eval_spec = copy.deepcopy(src["train_body_spec"])
         else:
             eval_vid, eval_spec = resolve_body_variant(requested_body_spec, requested_body_variant_id)
-        is_diff = (eval_spec != src["train_body_spec"]) or (eval_vid != src["train_body_variant_id"])
+        is_diff = (
+            (eval_spec != src["train_body_spec"])
+            or (eval_vid != src["train_body_variant_id"])
+            or (eval_fid != src["train_foot_variant_id"])
+        )
         eval_mode = "explicit_transfer" if is_diff else "explicit_transfer_same_body"
 
     return {
@@ -378,9 +478,14 @@ def resolve_eval_body_context(
         "eval_body_variant_id": eval_vid,
         "eval_body_spec": eval_spec,
         "eval_body_spec_json": canonical_body_spec_json(eval_spec),
+        "eval_foot_variant_id": eval_fid,
+        "eval_foot_spec": eval_fspec,
+        "eval_foot_spec_json": canonical_foot_spec_json(eval_fid),
         "allow_body_transfer": bool(allow_body_transfer),
         "is_cross_body_transfer": bool(
-            (eval_spec != src["train_body_spec"]) or (eval_vid != src["train_body_variant_id"])
+            (eval_spec != src["train_body_spec"])
+            or (eval_vid != src["train_body_variant_id"])
+            or (eval_fid != src["train_foot_variant_id"])
         ),
         "body_eval_mode": eval_mode,
     }
@@ -398,10 +503,11 @@ def load_atomic_checkpoint(
             f"Refusing to load smoke-only checkpoint {path} in full experiment mode! "
             "Full experiments must initialize all seeds (including seed=0) from scratch."
         )
-    model = ActorCritic().to(device)
+    obs_dim, act_dim = _infer_ckpt_obs_act_dims(ckpt)
+    model = ActorCritic(obs_dim=obs_dim, act_dim=act_dim).to(device)
     model.load_state_dict(ckpt["model_state_dict"])
     model.eval()
-    obs_rms = RunningMeanStd((62,))
+    obs_rms = RunningMeanStd((obs_dim,))
     obs_rms.load_state_dict(ckpt["obs_rms_state"])
     return model, obs_rms, ckpt
 
@@ -414,18 +520,9 @@ def select_representative_checkpoint(
     val_seeds: tuple[int, ...] | list[int] = VALIDATION_SEEDS,
     body_spec: dict[str, Any] | None = None,
     body_variant_id: str | None = None,
+    foot_variant_id: str | None = None,
 ) -> tuple[Path, pd.DataFrame, dict[str, Any]]:
-    """Select the single representative checkpoint per training seed strictly on validation seeds 50..54.
-
-    Pre-registered lexicographic rule (P1_SPEC §4-§5):
-      1. Maximize count of gait-candidate passes across validation seeds 50..54.
-      2. If >= 1 pass: minimize mean |mean_vx_steady_mps - 1.0| across passed validation episodes.
-         If 0 passes across all checkpoints: maximize mean validation survival time.
-      3. Tie-breaker: larger update_idx.
-
-    Strictly forbids any evaluation seed in 100..109 (or reserve 200..209).
-    Enforces Strict body matching across all candidate checkpoints.
-    """
+    """Select the single representative checkpoint per training seed strictly on validation seeds 50..54."""
     val_seed_list = [int(s) for s in val_seeds]
     if not val_seed_list:
         raise ValueError("val_seeds must be non-empty.")
@@ -444,6 +541,7 @@ def select_representative_checkpoint(
         first_meta,
         requested_body_spec=body_spec,
         requested_body_variant_id=body_variant_id,
+        requested_foot_variant_id=foot_variant_id,
         allow_body_transfer=False,
     )
 
@@ -451,6 +549,11 @@ def select_representative_checkpoint(
         condition_id=condition_id,
         body_spec=body_ctx["eval_body_spec"],
         body_variant_id=body_ctx["eval_body_variant_id"],
+        foot_variant_id=body_ctx["eval_foot_variant_id"],
+        reward_id=body_ctx["train_reward_id"],
+        flight_penalty_lambda=(
+            body_ctx["train_flight_penalty_lambda"] if body_ctx["train_reward_id"] == "R1" else None
+        ),
     )
     selection_rows: list[dict[str, Any]] = []
     best_key: tuple[int, float, float, int] | None = None
@@ -463,6 +566,7 @@ def select_representative_checkpoint(
             meta,
             requested_body_spec=body_ctx["eval_body_spec"],
             requested_body_variant_id=body_ctx["eval_body_variant_id"],
+            requested_foot_variant_id=body_ctx["eval_foot_variant_id"],
             allow_body_transfer=False,
         )
         upd = int(meta["update_idx"])
@@ -502,6 +606,8 @@ def select_representative_checkpoint(
             "control_steps": c_steps,
             "body_variant_id": ckpt_ctx["eval_body_variant_id"],
             "body_spec_json": ckpt_ctx["eval_body_spec_json"],
+            "foot_variant_id": ckpt_ctx["eval_foot_variant_id"],
+            "reward_id": ckpt_ctx["train_reward_id"],
             "train_body_provenance": ckpt_ctx["train_body_provenance"],
             "val_seeds": ",".join(str(s) for s in val_seed_list),
             "val_n_episodes": len(ep_list),
@@ -539,22 +645,21 @@ def evaluate_frozen_policy_and_extract_openloop(
     prefer_steady_window: bool = True,
     body_spec: dict[str, Any] | None = None,
     body_variant_id: str | None = None,
+    foot_variant_id: str | None = None,
+    reward_id: str | None = None,
+    flight_penalty_lambda: float | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Evaluate frozen deterministic policy + frozen obs_rms and extract 134-step open-loop torque segment.
-
-    In full evaluation (`prefer_steady_window=True`), extracts the 134-step (2.010 s) torque segment
-    from the steady-state window [2.010 s, 4.020 s] (control steps 134..267) of an established M1
-    walking trial (or the longest steady-reaching trial), recording explicit zero-input padding flags
-    and timestamps whenever termination occurs prior to completing the 134-step replay window.
-    """
+    """Evaluate frozen deterministic policy + frozen obs_rms and extract 134-step open-loop torque segment."""
     model.eval()
     env = SingleGaitEnv(
         condition_id=condition_id,
         body_spec=body_spec,
         body_variant_id=body_variant_id,
+        foot_variant_id=foot_variant_id,
+        reward_id=reward_id,
+        flight_penalty_lambda=flight_penalty_lambda,
     )
     rows: list[dict[str, Any]] = []
-
     candidates: list[dict[str, Any]] = []
 
     for s_eval in eval_seeds:
@@ -613,7 +718,6 @@ def evaluate_frozen_policy_and_extract_openloop(
 
     chosen: dict[str, Any] | None = None
     if prefer_steady_window:
-        # Priority 1: Established gait candidate (has full unpadded [2.010 s, 4.020 s] steady window)
         for c in candidates:
             if c["metrics"].is_gait_candidate and c["steady_q24"] is not None and c["steps_executed"] >= 2 * TRANSIENT_CTRL_STEPS:
                 chosen = {
@@ -629,7 +733,6 @@ def evaluate_frozen_policy_and_extract_openloop(
                     "zero_pad_start_abs_s": math.nan,
                 }
                 break
-        # Priority 2: Any trial surviving through the full [2.010 s, 4.020 s] window without gait pass
         if chosen is None:
             for c in candidates:
                 if c["steady_q24"] is not None and c["steps_executed"] >= 2 * TRANSIENT_CTRL_STEPS:
@@ -646,7 +749,6 @@ def evaluate_frozen_policy_and_extract_openloop(
                         "zero_pad_start_abs_s": math.nan,
                     }
                     break
-        # Priority 3: Trial that reached steady state (> 134 steps) but fell before 268 steps
         if chosen is None:
             steady_partial = [c for c in candidates if c["steady_q24"] is not None and c["steps_executed"] > TRANSIENT_CTRL_STEPS]
             if steady_partial:
@@ -665,7 +767,6 @@ def evaluate_frozen_policy_and_extract_openloop(
                     "zero_pad_start_abs_s": best_p["steps_executed"] * 0.015,
                 }
 
-    # Fallback (or prefer_steady_window=False): start at t0 = 0.000 s on first eval_seed
     if chosen is None:
         c0 = candidates[0]
         rec_steps = min(int(c0["steps_executed"]), TRANSIENT_CTRL_STEPS)
@@ -695,8 +796,11 @@ def evaluate_frozen_policy(
     *,
     body_spec: dict[str, Any] | None = None,
     body_variant_id: str | None = None,
+    foot_variant_id: str | None = None,
+    reward_id: str | None = None,
+    flight_penalty_lambda: float | None = None,
 ) -> tuple[list[dict[str, Any]], tuple[np.ndarray, np.ndarray, np.ndarray]]:
-    """Backward-compatible wrapper returning (rows, (q24, qv23, ctrl_134))."""
+    """Backward-compatible wrapper returning (rows, (q_init, qv_init, ctrl_134))."""
     rows, seg = evaluate_frozen_policy_and_extract_openloop(
         model,
         obs_rms,
@@ -706,6 +810,9 @@ def evaluate_frozen_policy(
         prefer_steady_window=True,
         body_spec=body_spec,
         body_variant_id=body_variant_id,
+        foot_variant_id=foot_variant_id,
+        reward_id=reward_id,
+        flight_penalty_lambda=flight_penalty_lambda,
     )
     return rows, (seg["base_init_qpos_24"], seg["base_init_qvel_23"], seg["ctrl_sequence_134x17"])
 
@@ -725,9 +832,17 @@ def run_ppo(
     resume_auto: bool = False,
     body_spec: dict[str, Any] | None = None,
     body_variant_id: str | None = None,
+    foot_variant_id: str | None = None,
+    reward_id: str | None = None,
+    flight_penalty_lambda: float | None = None,
 ) -> dict[str, Any]:
     is_smoke = mode == "smoke"
     resolved_vid, norm_spec = resolve_body_variant(body_spec, body_variant_id)
+    resolved_fid, resolved_fspec = resolve_foot_variant(foot_variant_id)
+    resolved_rid, resolved_lam, resolved_rspec = resolve_reward_config(reward_id, flight_penalty_lambda)
+    obs_dim = int(resolved_fspec["obs_dim"])
+    act_dim = int(resolved_fspec["act_dim"])
+
     _, _, _, train_xml_sha256 = build_body_condition_xml(
         condition_id,
         timestep_s=0.001,
@@ -735,6 +850,7 @@ def run_ppo(
         glute_thigh_contact=False,
         body_spec=norm_spec,
         body_variant_id=resolved_vid,
+        foot_variant_id=resolved_fid,
         run_initial_check=True,
     )
 
@@ -744,7 +860,7 @@ def run_ppo(
         else (SMOKE_BUDGET_UPDATES if is_smoke else FULL_BUDGET_UPDATES)
     )
     batch_size = num_envs * n_steps
-    minibatch_size = 512
+    minibatch_size = min(512, batch_size)
     update_epochs = 10
     lr_init = 3.0e-4
     lr_final = 3.0e-5
@@ -761,10 +877,12 @@ def run_ppo(
 
     if out_dir is None:
         v_tag = "" if resolved_vid == "baseline" else f"_{resolved_vid}"
+        f_tag = "" if resolved_fid == "B0" else f"_{resolved_fid}"
+        r_tag = "" if resolved_rid == "R0" else f"_{resolved_rid}"
         if is_smoke:
-            out_dir = V01_DIR / "results" / f"p1_smoke{v_tag}_seed{seed}"
+            out_dir = V01_DIR / "results" / f"p1_smoke{v_tag}{f_tag}{r_tag}_seed{seed}"
         else:
-            out_dir = V01_DIR / "results" / f"p1_{condition_id}{v_tag}_seed{seed}"
+            out_dir = V01_DIR / "results" / f"p1_{condition_id}{v_tag}{f_tag}{r_tag}_seed{seed}"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Empirical CPU parallel vs serial bit-exactness verification on the execution host
@@ -777,6 +895,9 @@ def run_ppo(
         base_seed=seed,
         body_spec=norm_spec,
         body_variant_id=resolved_vid,
+        foot_variant_id=resolved_fid,
+        reward_id=resolved_rid,
+        flight_penalty_lambda=resolved_lam if resolved_rid == "R1" else None,
     )
     t_bit_elapsed = time.perf_counter() - t_bit0
     if not bit_check["bit_exact"]:
@@ -796,6 +917,7 @@ def run_ppo(
             resume_data,
             requested_body_spec=norm_spec,
             requested_body_variant_id=resolved_vid,
+            requested_foot_variant_id=resolved_fid,
             allow_body_transfer=False,
         )
 
@@ -808,6 +930,9 @@ def run_ppo(
         auto_reset=True,
         body_spec=norm_spec,
         body_variant_id=resolved_vid,
+        foot_variant_id=resolved_fid,
+        reward_id=resolved_rid,
+        flight_penalty_lambda=resolved_lam if resolved_rid == "R1" else None,
     )
 
     # 3. Deterministic seeding (strictly fresh initialization; NO reuse of smoke weights)
@@ -822,13 +947,13 @@ def run_ppo(
         torch.cuda.get_device_name(0) if device.type == "cuda" else f"CPU ({platform.processor() or platform.machine()})"
     )
 
-    model = ActorCritic(obs_dim=62, act_dim=17, init_log_std=-0.5).to(device)
+    model = ActorCritic(obs_dim=obs_dim, act_dim=act_dim, init_log_std=-0.5).to(device)
     optimizer = optim.Adam(model.parameters(), lr=lr_init, eps=1.0e-5)
-    obs_rms = RunningMeanStd((62,), clip=10.0)
+    obs_rms = RunningMeanStd((obs_dim,), clip=10.0)
 
     # Rollout buffers
-    obs_buf = torch.zeros((n_steps, num_envs, 62), dtype=torch.float32, device=device)
-    act_buf = torch.zeros((n_steps, num_envs, 17), dtype=torch.float32, device=device)
+    obs_buf = torch.zeros((n_steps, num_envs, obs_dim), dtype=torch.float32, device=device)
+    act_buf = torch.zeros((n_steps, num_envs, act_dim), dtype=torch.float32, device=device)
     logp_buf = torch.zeros((n_steps, num_envs), dtype=torch.float32, device=device)
     rew_buf = torch.zeros((n_steps, num_envs), dtype=torch.float32, device=device)
     done_buf = torch.zeros((n_steps, num_envs), dtype=torch.float32, device=device)
@@ -879,7 +1004,6 @@ def run_ppo(
 
         for update in range(start_update, total_updates + 1):
             t_up0 = time.perf_counter()
-            # Linear LR schedule anchored to FULL_BUDGET_UPDATES (1221)
             frac = max(0.0, 1.0 - (update - 1.0) / float(FULL_BUDGET_UPDATES))
             lr_now = lr_final + (lr_init - lr_final) * frac
             for pg in optimizer.param_groups:
@@ -890,6 +1014,8 @@ def run_ppo(
             step_r_alive: list[float] = []
             step_c_ctrl: list[float] = []
             step_c_rate: list[float] = []
+            step_c_flight: list[float] = []
+            step_phi_low: list[float] = []
             ep_start_idx = len(completed_episodes)
 
             model.eval()
@@ -906,7 +1032,6 @@ def run_ppo(
                 act_np = action.cpu().numpy().astype(np.float64)
                 raw_next_obs, rewards_np, dones_np, truncs_np, infos = vec_env.step(act_np)
 
-                # Bootstrap value at true terminal_obs when episode was time-limit truncated
                 adj_rewards = rewards_np.copy()
                 for env_i, (is_tr, inf) in enumerate(zip(truncs_np, infos)):
                     step_vx_list.append(float(inf["vx"]))
@@ -914,6 +1039,8 @@ def run_ppo(
                     step_r_alive.append(float(inf["rew_alive"]))
                     step_c_ctrl.append(float(inf["cost_ctrl"]))
                     step_c_rate.append(float(inf["cost_rate"]))
+                    step_c_flight.append(float(inf.get("cost_flight", 0.0)))
+                    step_phi_low.append(float(inf.get("phi_low_load", 0.0)))
                     if inf["numerical_anomaly"]:
                         total_anomalies += 1
                     total_warnings += int(inf["mujoco_warnings"])
@@ -936,7 +1063,6 @@ def run_ppo(
                 next_obs = torch.as_tensor(obs_rms.normalize(raw_next_obs), dtype=torch.float32, device=device)
                 next_done = torch.as_tensor(dones_np.astype(np.float32), dtype=torch.float32, device=device)
 
-            # GAE calculation
             with torch.no_grad():
                 next_value = model.get_value(next_obs)
                 advantages = torch.zeros_like(rew_buf)
@@ -952,10 +1078,9 @@ def run_ppo(
                     advantages[t] = lastgaelam = delta + gamma * gae_lambda * nextnonterminal * lastgaelam
                 returns = advantages + val_buf
 
-            # PPO epoch updates
-            b_obs = obs_buf.reshape((-1, 62))
+            b_obs = obs_buf.reshape((-1, obs_dim))
             b_logp = logp_buf.reshape(-1)
-            b_act = act_buf.reshape((-1, 17))
+            b_act = act_buf.reshape((-1, act_dim))
             b_adv = advantages.reshape(-1)
             b_ret = returns.reshape(-1)
             b_val = val_buf.reshape(-1)
@@ -1013,8 +1138,6 @@ def run_ppo(
             step_mean_vx_now = float(np.mean(step_vx_list))
             step_mean_rvel_now = float(np.mean(step_r_vel))
 
-            # Pre-registered standing-stagnation monitor (P1_SPEC §3.2):
-            # survival > 6.0 s while step_mean_vx < 0.15 m/s and step_mean_rew_vel < 0.02 for >= 200 updates
             if (
                 math.isfinite(mean_surv_now)
                 and mean_surv_now > STAGNATION_MIN_SURVIVAL_S
@@ -1051,12 +1174,18 @@ def run_ppo(
                 "step_mean_vx_mps": step_mean_vx_now,
                 "step_max_vx_mps": float(np.max(step_vx_list)),
                 "step_mean_rew_total": float(
-                    step_mean_rvel_now + np.mean(step_r_alive) - np.mean(step_c_ctrl) - np.mean(step_c_rate)
+                    step_mean_rvel_now
+                    + np.mean(step_r_alive)
+                    - np.mean(step_c_ctrl)
+                    - np.mean(step_c_rate)
+                    - np.mean(step_c_flight)
                 ),
                 "step_mean_rew_vel": step_mean_rvel_now,
                 "step_mean_rew_alive": float(np.mean(step_r_alive)),
                 "step_mean_cost_ctrl": float(np.mean(step_c_ctrl)),
                 "step_mean_cost_rate": float(np.mean(step_c_rate)),
+                "step_mean_cost_flight": float(np.mean(step_c_flight)),
+                "step_mean_phi_low_load": float(np.mean(step_phi_low)),
                 "mean_left_td": float(np.mean([e.left_touchdowns for e in window_eps])) if window_eps else math.nan,
                 "mean_right_td": float(np.mean([e.right_touchdowns for e in window_eps])) if window_eps else math.nan,
                 "mean_alt_td": float(np.mean([e.alternating_touchdowns for e in window_eps])) if window_eps else math.nan,
@@ -1075,7 +1204,7 @@ def run_ppo(
 
             if is_smoke or update == 1 or update % 5 == 0 or update == total_updates or stagnation_triggered:
                 print(
-                    f"[{mode} s={seed} u={update:4d}/{total_updates}] steps={ctrl_steps_done:8d} "
+                    f"[{mode} f={resolved_fid} r={resolved_rid} s={seed} u={update:4d}/{total_updates}] steps={ctrl_steps_done:8d} "
                     f"sps={row['cumulative_ctrl_sps']:7.1f} surv={row['mean_survival_s']:.3f}s "
                     f"vx={row['step_mean_vx_mps']:+.3f}m/s r_vel={row['step_mean_rew_vel']:.4f} "
                     f"r_alive={row['step_mean_rew_alive']:.3f} slip={row['mean_foot_slip_m']:.3f}m "
@@ -1096,6 +1225,9 @@ def run_ppo(
                     is_smoke_only=False,
                     body_variant_id=resolved_vid,
                     body_spec=norm_spec,
+                    foot_variant_id=resolved_fid,
+                    reward_id=resolved_rid,
+                    flight_penalty_lambda=resolved_lam if resolved_rid == "R1" else None,
                     train_xml_sha256=train_xml_sha256,
                 )
                 if ckpt_p not in saved_ckpt_paths:
@@ -1105,7 +1237,14 @@ def run_ppo(
                 torch.save(
                     {
                         "series_id": "gait-v01",
-                        "base_id": "B0",
+                        "base_id": resolved_fid,
+                        "foot_variant_id": resolved_fid,
+                        "foot_spec": resolved_fspec,
+                        "reward_id": resolved_rid,
+                        "flight_penalty_lambda": resolved_lam,
+                        "reward_spec": resolved_rspec,
+                        "obs_dim": obs_dim,
+                        "act_dim": act_dim,
                         "condition_id": condition_id,
                         "train_condition": condition_id,
                         "body_variant_id": resolved_vid,
@@ -1154,10 +1293,13 @@ def run_ppo(
             is_smoke_only=True,
             body_variant_id=resolved_vid,
             body_spec=norm_spec,
+            foot_variant_id=resolved_fid,
+            reward_id=resolved_rid,
+            flight_penalty_lambda=resolved_lam if resolved_rid == "R1" else None,
             train_xml_sha256=train_xml_sha256,
         )
     restored_last_model, restored_last_rms, _ = load_atomic_checkpoint(last_ckpt, device, allow_smoke=is_smoke)
-    probe_obs = np.linspace(-0.2, 0.2, 62, dtype=np.float64)
+    probe_obs = np.linspace(-0.2, 0.2, obs_dim, dtype=np.float64)
     a_orig = model.act_deterministic(obs_rms.normalize(probe_obs), device)
     a_rest = restored_last_model.act_deterministic(restored_last_rms.normalize(probe_obs), device)
     ckpt_roundtrip_max_diff = float(np.max(np.abs(a_orig - a_rest)))
@@ -1183,6 +1325,8 @@ def run_ppo(
             "selected_control_steps": updates_executed * batch_size,
             "body_variant_id": resolved_vid,
             "body_spec": norm_spec,
+            "foot_variant_id": resolved_fid,
+            "reward_id": resolved_rid,
         }
     else:
         best_ckpt_path, df_val_sel, best_val_row = select_representative_checkpoint(
@@ -1192,9 +1336,9 @@ def run_ppo(
             val_seeds=VALIDATION_SEEDS,
             body_spec=norm_spec,
             body_variant_id=resolved_vid,
+            foot_variant_id=resolved_fid,
         )
         df_val_sel.to_csv(out_dir / "val_checkpoint_selection.csv", index=False)
-        # Copy selected checkpoint to canonical filename selected_checkpoint.pt (gitignored via *.pt)
         import shutil
 
         selected_canonical = out_dir / "selected_checkpoint.pt"
@@ -1208,6 +1352,8 @@ def run_ppo(
             "selected_control_steps": int(best_val_row["control_steps"]),
             "body_variant_id": resolved_vid,
             "body_spec": norm_spec,
+            "foot_variant_id": resolved_fid,
+            "reward_id": resolved_rid,
             "val_gait_candidates": int(best_val_row["val_gait_candidates"]),
             "val_gait_pass_rate": float(best_val_row["val_gait_pass_rate"]),
             "val_passed_mean_abs_vx_err_mps": float(best_val_row["val_passed_mean_abs_vx_err_mps"]),
@@ -1232,6 +1378,9 @@ def run_ppo(
         prefer_steady_window=(not is_smoke),
         body_spec=norm_spec,
         body_variant_id=resolved_vid,
+        foot_variant_id=resolved_fid,
+        reward_id=resolved_rid,
+        flight_penalty_lambda=resolved_lam if resolved_rid == "R1" else None,
     )
     replay_detail = run_open_loop_torque_replay_detailed(
         openloop_seg["base_init_qpos_24"],
@@ -1246,6 +1395,7 @@ def run_ppo(
         zero_pad_start_abs_s=openloop_seg["zero_pad_start_abs_s"],
         body_spec=norm_spec,
         body_variant_id=resolved_vid,
+        foot_variant_id=resolved_fid,
     )
 
     video_info: dict[str, Any] | None = None
@@ -1258,6 +1408,7 @@ def run_ppo(
             seed_eval=100,
             body_spec=norm_spec,
             body_variant_id=resolved_vid,
+            foot_variant_id=resolved_fid,
         )
         try:
             video_info["video_path"] = str(video_path.resolve().relative_to(V01_DIR.resolve()))
@@ -1265,7 +1416,6 @@ def run_ppo(
             video_info["video_path"] = video_path.name
     t_eval_elapsed = time.perf_counter() - t_eval0
 
-    # Save structured logs
     df_train = pd.DataFrame(train_log_rows)
     df_eval = pd.DataFrame(eval_rows_m1)
     df_replay = pd.DataFrame(replay_detail["condition_rows"])
@@ -1281,7 +1431,14 @@ def run_ppo(
 
     summary = {
         "series_id": "gait-v01",
-        "base_id": "B0",
+        "base_id": resolved_fid,
+        "foot_variant_id": resolved_fid,
+        "foot_spec": resolved_fspec,
+        "reward_id": resolved_rid,
+        "flight_penalty_lambda": resolved_lam,
+        "reward_spec": resolved_rspec,
+        "obs_dim": obs_dim,
+        "act_dim": act_dim,
         "body_variant_id": resolved_vid,
         "body_spec": norm_spec,
         "train_xml_sha256": train_xml_sha256,
@@ -1331,6 +1488,8 @@ def run_ppo(
             "mean_rew_alive": float(df_eval["rew_alive_sum"].mean()),
             "mean_cost_ctrl": float(df_eval["cost_ctrl_sum"].mean()),
             "mean_cost_rate": float(df_eval["cost_rate_sum"].mean()),
+            "mean_cost_flight": float(df_eval["cost_flight_sum"].mean()),
+            "mean_phi_low_load": float(df_eval["mean_phi_low_load"].mean()),
             "mean_left_touchdowns": float(df_eval["left_touchdowns"].mean()),
             "mean_right_touchdowns": float(df_eval["right_touchdowns"].mean()),
             "mean_alternating_touchdowns": float(df_eval["alternating_touchdowns"].mean()),
@@ -1352,7 +1511,7 @@ def run_ppo(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="PPO trainer for gait-v01 B0 (smoke & full P1)")
+    parser = argparse.ArgumentParser(description="PPO trainer for gait-v01 (B0/B1-L/S-A/B1, R0/R1)")
     parser.add_argument("--mode", choices=["smoke", "full"], default="smoke")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--condition", type=str, default="M1")
@@ -1366,6 +1525,9 @@ def main() -> None:
     parser.add_argument("--resume-auto", action="store_true")
     parser.add_argument("--body-variant-id", type=str, default=None)
     parser.add_argument("--body-spec", type=json.loads, default=None)
+    parser.add_argument("--foot-variant-id", type=str, default=None)
+    parser.add_argument("--reward-id", type=str, default=None)
+    parser.add_argument("--flight-penalty-lambda", type=float, default=None)
     args = parser.parse_args()
 
     summary = run_ppo(
@@ -1382,9 +1544,13 @@ def main() -> None:
         resume_auto=args.resume_auto,
         body_spec=args.body_spec,
         body_variant_id=args.body_variant_id,
+        foot_variant_id=args.foot_variant_id,
+        reward_id=args.reward_id,
+        flight_penalty_lambda=args.flight_penalty_lambda,
     )
     print(
-        f"[gait-v01 {summary['mode']} body={summary['body_variant_id']} seed={summary['seed']}] DONE: "
+        f"[gait-v01 {summary['mode']} foot={summary['foot_variant_id']} rew={summary['reward_id']} "
+        f"body={summary['body_variant_id']} seed={summary['seed']}] DONE: "
         f"{summary['total_control_steps']} ctrl steps in {summary['train_wall_time_s']:.2f}s "
         f"({summary['measured_ctrl_steps_per_sec']:.1f} ctrl_steps/s) "
         f"on {summary['device_name']} (workers={summary['n_workers']})",

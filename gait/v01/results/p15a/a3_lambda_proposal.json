@@ -1,0 +1,21 @@
+{
+  "phase_a_wiring_lambda": 1.0,
+  "proposed_p15b_fixed_lambda": 0.5,
+  "offline_recalculation_caveat": "Offline reward recalculation on frozen B0 trajectories measures term magnitudes only and does NOT predict post-learning gait changes.",
+  "frozen_m1_50ep_per_step_means": {
+    "rew_vel": 1.689139,
+    "rew_alive": 1.0,
+    "cost_ctrl_plus_rate": 0.067325,
+    "phi_low_load": 0.282613,
+    "r0_net_step_reward": 2.621813
+  },
+  "analytical_incentive_bounds": {
+    "lower_bound_exceed_ctrl_cost": 0.2382,
+    "r_vel_at_lower_walk_band_0p80mps": 1.054585,
+    "upper_bound_avoid_standing_collapse_at_0p80mps_phi0p35": 2.8207,
+    "proposed_lambda_0p50_step_cost_on_B0_hopping": 0.141306,
+    "proposed_lambda_0p50_ratio_to_ctrl_plus_rate_cost": 2.099,
+    "proposed_lambda_0p50_episode_return_penalty_on_B0": 94.251
+  },
+  "rationale": "At lambda_B = 0.50, hopping at B0's mean airborne fraction (phi = 0.2785) incurs 0.1393/step (~92.9/episode), which is 2.00x the combined torque + torque-rate penalty (0.0697/step) — providing a clear gradient against unnecessary flight — while preserving r_move > r_stand (1.0/step) even during early locomotion exploration down to vx ~ 0.60 m/s (where r_vel = 0.156 > 0.50 * 0.25 = 0.125)."
+}

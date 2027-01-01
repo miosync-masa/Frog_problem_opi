@@ -1,0 +1,263 @@
+{
+  "phase": "P1.5-A / A1",
+  "denominators_and_300trial_summary": {
+    "frozen_p1_300_csv_sha256": "3a0e0c80459368e594ff007bc1fe8a36206fe842332b6ed6c9de79aab72cc393",
+    "denominators": {
+      "all_p1_closed_loop_trials": {
+        "denominator": 300,
+        "definition": "5 train_seeds (0..4) x 6 conditions (M0..M5) x 10 eval_seeds (100..109)",
+        "strict_walking_passes": 0,
+        "running_or_hopping": 296,
+        "fell": 4,
+        "passes_if_only_flight_30ms_removed": 296
+      },
+      "m1_baseline_trials": {
+        "denominator": 50,
+        "definition": "5 train_seeds (0..4) x M1 x 10 eval_seeds (100..109)",
+        "completed_10s": 50,
+        "strict_walking_passes": 0,
+        "passes_if_only_flight_30ms_removed": 50,
+        "mean_vx_steady_mps": 1.0038864861070076
+      },
+      "paired_M1_to_M4_quads": {
+        "denominator": 50,
+        "definition": "50 paired (train_seed, eval_seed) quads requiring simultaneous pass across {M1, M2, M3, M4}",
+        "simultaneous_strict_walking_passes": 0,
+        "simultaneous_completed_10s": 49,
+        "simultaneous_passes_if_only_flight_30ms_removed": 49
+      },
+      "g5_fem_input_trajectories": {
+        "denominator": 8,
+        "definition": "train_seeds 0..3 x {M1, M4} at eval_seed=100 (seed=4 reserved for G6)",
+        "note": "Steady-window (2.010..10.005 s) bilateral low-load (<0.02 Mg) fraction across those 8 trajectories spans 13.3%..37.9%."
+      }
+    }
+  },
+  "mass_discrepancy_audit": {
+    "compiled_M0_kg": 42.11603049212989,
+    "compiled_M1_kg": 44.11603049212989,
+    "p1_report_prose_M0_kg": 51.8,
+    "finding": "51.80 kg (and 53.80 kg) appeared ONLY as a static prose text label in P1_REPORT.md §2.1 line 73. Every simulation, contact threshold (0.05 Mg, 0.02 Mg), and Cost-of-Transport denominator in P0, P0.5, P1, and G5 dynamically queried mujoco.mj_getTotalmass(model), yielding 42.11603049212988 kg for M0 (Mg = 413.158259 N) and 44.11603049212988 kg for M1..M5 (Mg = 432.778259 N), verified to < 1e-12 kg against p1_all_episodes_300.csv."
+  },
+  "m1_1ms_contact_and_liftoff_summary": {
+    "contact_margin_and_tolerance": {
+      "floor_geom_margin_m": 0.001,
+      "left_foot_geom_margin_m": 0.001,
+      "right_foot_geom_margin_m": 0.001,
+      "pair_sum_geom_margin_m": 0.002,
+      "floor_geom_gap_m": 0.0,
+      "foot_geom_gap_m": 0.0,
+      "signed_distance_zero_tol_m": 1e-09,
+      "note": "Both floor and foot inherit <default><geom margin='0.001'/></default> with gap=0.0, so MuJoCo pair includemargin = 0.002 m (2.0 mm): contacts activate when mj_geomDistance <= +2.0 mm, while mj_geomDistance > 0.0 m means a positive geometric gap between sole surface and floor z=0."
+    },
+    "recording_invariance_checks_count": 10,
+    "all_recording_on_vs_off_bit_exact": true,
+    "max_diff_vs_frozen_p1_csv": 0.0,
+    "m1_eval100_5seeds_steady_summary": {
+      "n_episodes": 5,
+      "bilat_low_load_0p02Mg_frac_range": [
+        0.14334,
+        0.365604
+      ],
+      "bilat_low_load_0p02Mg_frac_mean": 0.269919,
+      "true_physical_liftoff_ncon0_frac_mean": 0.25586,
+      "true_gap_gt_1mm_frac_mean": 0.258787,
+      "contact_low_load_penetrating_frac_mean": 0.008405,
+      "share_of_low_load_that_is_true_ncon0_mean": 0.936684,
+      "flight_30ms_at_0p02Mg_count": 4,
+      "flight_30ms_at_true_ncon0_count": 4,
+      "flight_30ms_at_gap_gt_1mm_count": 4,
+      "non_foot_floor_contact_total_ms": 0
+    },
+    "m1_all_50episodes_steady_summary": {
+      "n_episodes": 50,
+      "bilat_low_load_0p02Mg_frac_mean": 0.278534,
+      "bilat_low_load_0p02Mg_frac_min": 0.140088,
+      "bilat_low_load_0p02Mg_frac_max": 0.418386,
+      "true_physical_liftoff_ncon0_frac_mean": 0.264415,
+      "true_gap_gt_1mm_frac_mean": 0.267184,
+      "true_gap_gt_5mm_frac_mean": 0.16054,
+      "contact_low_load_margin_zone_frac_mean": 0.005048,
+      "contact_low_load_penetrating_frac_mean": 0.009071,
+      "share_of_low_load_that_is_true_ncon0_mean": 0.938827,
+      "ambiguous_0p02_to_0p05Mg_frac_mean": 0.00415,
+      "state30ms_single_support_frac_mean": 0.636775,
+      "state30ms_double_support_frac_mean": 0.07674,
+      "max_continuous_low_load_0p02Mg_ms_range": [
+        20,
+        210
+      ],
+      "max_continuous_true_ncon0_ms_range": [
+        20,
+        210
+      ],
+      "flight_30ms_at_0p02Mg_count": 43,
+      "flight_30ms_at_true_ncon0_count": 42,
+      "flight_30ms_at_gap_gt_1mm_count": 45,
+      "max_sole_clearance_min_foot_mm_mean": 36.952,
+      "non_foot_floor_contact_total_ms": 0
+    },
+    "recording_invariance_details": [
+      {
+        "train_seed": 0,
+        "selected_update_idx": 1221,
+        "checkpoint_sha256": "7d9530765bc3b434a73a922fa4d38bdf9697ccb57e4da821f234892988610b06",
+        "eval_seed": 100,
+        "recording_on_vs_off_max_obs_diff": 0.0,
+        "recording_on_vs_off_max_act_diff": 0.0,
+        "recording_on_vs_off_max_rew_diff": 0.0,
+        "recording_on_vs_off_max_qpos_diff": 0.0,
+        "recording_on_vs_off_max_qvel_diff": 0.0,
+        "recording_on_vs_off_term_mismatches": 0,
+        "vs_frozen_p1_csv_vx_steady_diff": 0.0,
+        "vs_frozen_p1_csv_rew_total_diff": 0.0,
+        "vs_frozen_p1_csv_slip_diff": 0.0,
+        "bit_exact_on_vs_off": true
+      },
+      {
+        "train_seed": 0,
+        "selected_update_idx": 1221,
+        "checkpoint_sha256": "7d9530765bc3b434a73a922fa4d38bdf9697ccb57e4da821f234892988610b06",
+        "eval_seed": 101,
+        "recording_on_vs_off_max_obs_diff": 0.0,
+        "recording_on_vs_off_max_act_diff": 0.0,
+        "recording_on_vs_off_max_rew_diff": 0.0,
+        "recording_on_vs_off_max_qpos_diff": 0.0,
+        "recording_on_vs_off_max_qvel_diff": 0.0,
+        "recording_on_vs_off_term_mismatches": 0,
+        "vs_frozen_p1_csv_vx_steady_diff": 0.0,
+        "vs_frozen_p1_csv_rew_total_diff": 0.0,
+        "vs_frozen_p1_csv_slip_diff": 0.0,
+        "bit_exact_on_vs_off": true
+      },
+      {
+        "train_seed": 1,
+        "selected_update_idx": 1200,
+        "checkpoint_sha256": "5d739a23c952d9b8ff5240e903ed4c5e97ccbfc58e6a36550c0c6489d95d68c0",
+        "eval_seed": 100,
+        "recording_on_vs_off_max_obs_diff": 0.0,
+        "recording_on_vs_off_max_act_diff": 0.0,
+        "recording_on_vs_off_max_rew_diff": 0.0,
+        "recording_on_vs_off_max_qpos_diff": 0.0,
+        "recording_on_vs_off_max_qvel_diff": 0.0,
+        "recording_on_vs_off_term_mismatches": 0,
+        "vs_frozen_p1_csv_vx_steady_diff": 0.0,
+        "vs_frozen_p1_csv_rew_total_diff": 0.0,
+        "vs_frozen_p1_csv_slip_diff": 0.0,
+        "bit_exact_on_vs_off": true
+      },
+      {
+        "train_seed": 1,
+        "selected_update_idx": 1200,
+        "checkpoint_sha256": "5d739a23c952d9b8ff5240e903ed4c5e97ccbfc58e6a36550c0c6489d95d68c0",
+        "eval_seed": 101,
+        "recording_on_vs_off_max_obs_diff": 0.0,
+        "recording_on_vs_off_max_act_diff": 0.0,
+        "recording_on_vs_off_max_rew_diff": 0.0,
+        "recording_on_vs_off_max_qpos_diff": 0.0,
+        "recording_on_vs_off_max_qvel_diff": 0.0,
+        "recording_on_vs_off_term_mismatches": 0,
+        "vs_frozen_p1_csv_vx_steady_diff": 0.0,
+        "vs_frozen_p1_csv_rew_total_diff": 0.0,
+        "vs_frozen_p1_csv_slip_diff": 0.0,
+        "bit_exact_on_vs_off": true
+      },
+      {
+        "train_seed": 2,
+        "selected_update_idx": 1221,
+        "checkpoint_sha256": "b0500bace19b719bf8d6b50d0d1796c02c20f4cda1769bca29359e5263f426be",
+        "eval_seed": 100,
+        "recording_on_vs_off_max_obs_diff": 0.0,
+        "recording_on_vs_off_max_act_diff": 0.0,
+        "recording_on_vs_off_max_rew_diff": 0.0,
+        "recording_on_vs_off_max_qpos_diff": 0.0,
+        "recording_on_vs_off_max_qvel_diff": 0.0,
+        "recording_on_vs_off_term_mismatches": 0,
+        "vs_frozen_p1_csv_vx_steady_diff": 0.0,
+        "vs_frozen_p1_csv_rew_total_diff": 0.0,
+        "vs_frozen_p1_csv_slip_diff": 0.0,
+        "bit_exact_on_vs_off": true
+      },
+      {
+        "train_seed": 2,
+        "selected_update_idx": 1221,
+        "checkpoint_sha256": "b0500bace19b719bf8d6b50d0d1796c02c20f4cda1769bca29359e5263f426be",
+        "eval_seed": 101,
+        "recording_on_vs_off_max_obs_diff": 0.0,
+        "recording_on_vs_off_max_act_diff": 0.0,
+        "recording_on_vs_off_max_rew_diff": 0.0,
+        "recording_on_vs_off_max_qpos_diff": 0.0,
+        "recording_on_vs_off_max_qvel_diff": 0.0,
+        "recording_on_vs_off_term_mismatches": 0,
+        "vs_frozen_p1_csv_vx_steady_diff": 0.0,
+        "vs_frozen_p1_csv_rew_total_diff": 0.0,
+        "vs_frozen_p1_csv_slip_diff": 0.0,
+        "bit_exact_on_vs_off": true
+      },
+      {
+        "train_seed": 3,
+        "selected_update_idx": 1221,
+        "checkpoint_sha256": "33e39914077372abb4437773e8a4a72c710b8885ce8a015511240fee79c769cc",
+        "eval_seed": 100,
+        "recording_on_vs_off_max_obs_diff": 0.0,
+        "recording_on_vs_off_max_act_diff": 0.0,
+        "recording_on_vs_off_max_rew_diff": 0.0,
+        "recording_on_vs_off_max_qpos_diff": 0.0,
+        "recording_on_vs_off_max_qvel_diff": 0.0,
+        "recording_on_vs_off_term_mismatches": 0,
+        "vs_frozen_p1_csv_vx_steady_diff": 0.0,
+        "vs_frozen_p1_csv_rew_total_diff": 0.0,
+        "vs_frozen_p1_csv_slip_diff": 0.0,
+        "bit_exact_on_vs_off": true
+      },
+      {
+        "train_seed": 3,
+        "selected_update_idx": 1221,
+        "checkpoint_sha256": "33e39914077372abb4437773e8a4a72c710b8885ce8a015511240fee79c769cc",
+        "eval_seed": 101,
+        "recording_on_vs_off_max_obs_diff": 0.0,
+        "recording_on_vs_off_max_act_diff": 0.0,
+        "recording_on_vs_off_max_rew_diff": 0.0,
+        "recording_on_vs_off_max_qpos_diff": 0.0,
+        "recording_on_vs_off_max_qvel_diff": 0.0,
+        "recording_on_vs_off_term_mismatches": 0,
+        "vs_frozen_p1_csv_vx_steady_diff": 0.0,
+        "vs_frozen_p1_csv_rew_total_diff": 0.0,
+        "vs_frozen_p1_csv_slip_diff": 0.0,
+        "bit_exact_on_vs_off": true
+      },
+      {
+        "train_seed": 4,
+        "selected_update_idx": 1221,
+        "checkpoint_sha256": "b489e37c1e74952bdb41ef1db4c69233aad8ffc1dbcc5d86d7bb3f0a114a0c0c",
+        "eval_seed": 100,
+        "recording_on_vs_off_max_obs_diff": 0.0,
+        "recording_on_vs_off_max_act_diff": 0.0,
+        "recording_on_vs_off_max_rew_diff": 0.0,
+        "recording_on_vs_off_max_qpos_diff": 0.0,
+        "recording_on_vs_off_max_qvel_diff": 0.0,
+        "recording_on_vs_off_term_mismatches": 0,
+        "vs_frozen_p1_csv_vx_steady_diff": 0.0,
+        "vs_frozen_p1_csv_rew_total_diff": 0.0,
+        "vs_frozen_p1_csv_slip_diff": 0.0,
+        "bit_exact_on_vs_off": true
+      },
+      {
+        "train_seed": 4,
+        "selected_update_idx": 1221,
+        "checkpoint_sha256": "b489e37c1e74952bdb41ef1db4c69233aad8ffc1dbcc5d86d7bb3f0a114a0c0c",
+        "eval_seed": 101,
+        "recording_on_vs_off_max_obs_diff": 0.0,
+        "recording_on_vs_off_max_act_diff": 0.0,
+        "recording_on_vs_off_max_rew_diff": 0.0,
+        "recording_on_vs_off_max_qpos_diff": 0.0,
+        "recording_on_vs_off_max_qvel_diff": 0.0,
+        "recording_on_vs_off_term_mismatches": 0,
+        "vs_frozen_p1_csv_vx_steady_diff": 0.0,
+        "vs_frozen_p1_csv_rew_total_diff": 0.0,
+        "vs_frozen_p1_csv_slip_diff": 0.0,
+        "bit_exact_on_vs_off": true
+      }
+    ]
+  }
+}

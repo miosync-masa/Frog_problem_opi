@@ -1,0 +1,89 @@
+{
+  "phase": "P1.5-A / A4_backward_compatibility_and_frozen_preservation",
+  "elapsed_seconds": 164.81,
+  "all_passed": true,
+  "frozen_files_checked_count": 79,
+  "frozen_files_100pct_sha256_preserved": true,
+  "p0_suite": {
+    "total_checks": 575,
+    "pass_count": 575,
+    "fail_count": 0,
+    "overall_status": "PASS"
+  },
+  "p1_eval_suite": {
+    "total_tests": 6,
+    "pass_count": 6,
+    "all_passed": true
+  },
+  "p05_unit_suite": {
+    "total_tests": 10,
+    "failures": 0,
+    "errors": 0,
+    "all_passed": true
+  },
+  "p05_reaudit_suites_1_to_5": {
+    "all_passed": true,
+    "suite1_independence": {
+      "static_vs_dynamic_base_xml_exact_match": true,
+      "n_single_factor_compiled_checks": 78,
+      "max_unintended_compiled_diff": 0.0,
+      "five_family_commutativity_all_6_conditions": true,
+      "tendon_coupling_audit": {
+        "ntendon": 2,
+        "tendon_stiffness": [
+          0.0,
+          0.0
+        ],
+        "tendon_damping": [
+          0.0,
+          0.0
+        ],
+        "tendon_limited": [
+          false,
+          false
+        ]
+      }
+    },
+    "suites2_4_summary": {
+      "n_conditions_verified": 24,
+      "all_grounded_floor_contact_confirmed": true,
+      "all_zero_input_2000steps_clean": true,
+      "all_random_750phys_clean": true,
+      "all_random_750ctrl_clean": true,
+      "parallel_axis_inertia_shift_wide_minus_baseline_kgm2": {
+        "dIxx": 0.03619381,
+        "dIyy": 0.0,
+        "dIzz": 0.0361938
+      },
+      "max_preload_residual_n": 4.440892098500626e-15,
+      "all_t0_initial_penetrations_zero": true
+    },
+    "suite3_rom_rows": 32,
+    "suite5_p1_propagation": {
+      "b0_none_and_empty_dict_xml_and_trajectory_bit_exact": true,
+      "mini_ppo_both_end_to_end_verified": true,
+      "mini_ppo_train_xml_sha256": "82dc6f3eee5b0ed632672725640f8f0de736a56c9d2f4cfdf1ba92376c89dd76",
+      "strict_auto_restore_cross_M0_M5_verified": true,
+      "strict_mismatch_rejection_verified": true,
+      "explicit_transfer_pathway_verified_source_untouched": true,
+      "synthetic_legacy_b0_checkpoint_verified": true,
+      "existing_p1_seed0_legacy_checkpoint_readonly_verified": false
+    }
+  },
+  "p15a_unit_suite": {
+    "total_tests": 6,
+    "failures": 0,
+    "errors": 0,
+    "all_passed": true
+  },
+  "b0_r0_zero_diff_check": {
+    "xml_file_diffs_vs_65c8c2ad": 0,
+    "xml_sha256_M1": "a172073e9d5f0f0bc2a21eb783694a1b330c33593a1e09dc247629e3721e887c",
+    "max_obs_diff": 0.0,
+    "max_rew_diff": 0.0,
+    "max_qpos_diff": 0.0,
+    "max_qvel_diff": 0.0,
+    "termination_mismatches": 0,
+    "passed": true
+  }
+}

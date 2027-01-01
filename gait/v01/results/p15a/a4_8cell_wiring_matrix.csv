@@ -1,0 +1,9 @@
+cell_id,foot_variant_id,reward_id,phase_a_lambda,obs_dim,act_dim,xml_sha256,parallel_bit_exact,ckpt_roundtrip_action_diff,strict_auto_restore_ok,cross_dim_zero_pad_rejected,ppo_1update_completed,ppo_1update_anomalies,ppo_1update_warnings,ppo_cpu_ctrl_sps_8env,cell_elapsed_s,wiring_pass
+B0_R0,B0,R0,0.0,62,17,a172073e9d5f0f0bc2a21eb783694a1b330c33593a1e09dc247629e3721e887c,True,0.0,True,True,True,0,0,300.6,12.55,True
+B0_R1,B0,R1,1.0,62,17,a172073e9d5f0f0bc2a21eb783694a1b330c33593a1e09dc247629e3721e887c,True,0.0,True,True,True,0,0,313.4,9.07,True
+B1-L_R0,B1-L,R0,0.0,62,17,05cb4cf0ee1ede60feabeab08579a9864e5b3968c6bd3ead955a59fe99ddcab2,True,0.0,True,True,True,0,0,313.3,11.47,True
+B1-L_R1,B1-L,R1,1.0,62,17,05cb4cf0ee1ede60feabeab08579a9864e5b3968c6bd3ead955a59fe99ddcab2,True,0.0,True,True,True,0,0,272.2,12.16,True
+S-A_R0,S-A,R0,0.0,74,21,c21d79d4c50a44a6bfdd5819d44585a489b0b8568650e55a1501639ce6bab092,True,0.0,True,True,True,0,0,289.0,10.65,True
+S-A_R1,S-A,R1,1.0,74,21,c21d79d4c50a44a6bfdd5819d44585a489b0b8568650e55a1501639ce6bab092,True,0.0,True,True,True,0,0,326.7,10.13,True
+B1_R0,B1,R0,0.0,74,21,4e9f9bc26c663937cb629fbbce4ba672bc795d2f5dbf53ce4d043f67b3872eeb,True,0.0,True,True,True,0,0,260.5,15.67,True
+B1_R1,B1,R1,1.0,74,21,4e9f9bc26c663937cb629fbbce4ba672bc795d2f5dbf53ce4d043f67b3872eeb,True,0.0,True,True,True,0,0,270.2,15.2,True

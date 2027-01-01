@@ -1,0 +1,162 @@
+{
+  "base_humanoid_meta_total_mass_kg": 42.11603049212989,
+  "p1_report_line73_prose_table_M0_kg": 51.8,
+  "p1_report_line73_prose_table_M1_M5_kg": 53.8,
+  "actual_compiled_M0_mass_kg": 42.11603049212989,
+  "actual_compiled_M1_M5_mass_kg": 44.11603049212989,
+  "prose_minus_compiled_offset_kg": 9.68397,
+  "finding": "51.80 kg (and 53.80 kg) appeared ONLY as a static prose text label in P1_REPORT.md §2.1 line 73. Every simulation, contact threshold (0.05 Mg, 0.02 Mg), and Cost-of-Transport denominator in P0, P0.5, P1, and G5 dynamically queried mujoco.mj_getTotalmass(model), yielding 42.11603049212988 kg for M0 (Mg = 413.158259 N) and 44.11603049212988 kg for M1..M5 (Mg = 432.778259 N), verified to < 1e-12 kg against p1_all_episodes_300.csv.",
+  "conditions": [
+    {
+      "condition_id": "M0",
+      "xml_sha256": "99e4269b1b167116a68792287a9f639edcf530f49d5e3d1b4c65a487d53cbf81",
+      "compiled_mj_getTotalmass_kg": 42.11603049212989,
+      "sum_body_mass_1_to_n_kg": 42.11603049212988,
+      "p0_static_csv_mass_kg": 42.11603049212988,
+      "gravity_mps2": 9.81,
+      "compiled_Mg_N": 413.1582591277942,
+      "env_contact_rec_body_weight_N": 413.1582591277942,
+      "env_touchdown_0p05_Mg_N": 20.657912956389712,
+      "env_liftoff_0p02_Mg_N": 8.263165182555884,
+      "p1_csv_cot_inferred_mass_mean_kg": 42.116030492129894,
+      "p1_csv_cot_inferred_mass_max_abs_diff_kg": 7.105427357601002e-15
+    },
+    {
+      "condition_id": "M1",
+      "xml_sha256": "a172073e9d5f0f0bc2a21eb783694a1b330c33593a1e09dc247629e3721e887c",
+      "compiled_mj_getTotalmass_kg": 44.11603049212989,
+      "sum_body_mass_1_to_n_kg": 44.11603049212988,
+      "p0_static_csv_mass_kg": 44.11603049212988,
+      "gravity_mps2": 9.81,
+      "compiled_Mg_N": 432.77825912779423,
+      "env_contact_rec_body_weight_N": 432.77825912779423,
+      "env_touchdown_0p05_Mg_N": 21.638912956389714,
+      "env_liftoff_0p02_Mg_N": 8.655565182555884,
+      "p1_csv_cot_inferred_mass_mean_kg": 44.11603049212989,
+      "p1_csv_cot_inferred_mass_max_abs_diff_kg": 7.105427357601002e-15
+    },
+    {
+      "condition_id": "M2",
+      "xml_sha256": "75dc834c7320a72c0cdfb0d82548fa1406f99648c2ee22511ccfb52ad3386c4d",
+      "compiled_mj_getTotalmass_kg": 44.11603049212989,
+      "sum_body_mass_1_to_n_kg": 44.11603049212988,
+      "p0_static_csv_mass_kg": 44.11603049212988,
+      "gravity_mps2": 9.81,
+      "compiled_Mg_N": 432.77825912779423,
+      "env_contact_rec_body_weight_N": 432.77825912779423,
+      "env_touchdown_0p05_Mg_N": 21.638912956389714,
+      "env_liftoff_0p02_Mg_N": 8.655565182555884,
+      "p1_csv_cot_inferred_mass_mean_kg": 44.11603049212989,
+      "p1_csv_cot_inferred_mass_max_abs_diff_kg": 1.4210854715202004e-14
+    },
+    {
+      "condition_id": "M3",
+      "xml_sha256": "ac86aea85cc893f5bd08e9e844bc1d896b244211b358c4a8ac72b8951210c4d1",
+      "compiled_mj_getTotalmass_kg": 44.11603049212989,
+      "sum_body_mass_1_to_n_kg": 44.11603049212988,
+      "p0_static_csv_mass_kg": 44.11603049212988,
+      "gravity_mps2": 9.81,
+      "compiled_Mg_N": 432.77825912779423,
+      "env_contact_rec_body_weight_N": 432.77825912779423,
+      "env_touchdown_0p05_Mg_N": 21.638912956389714,
+      "env_liftoff_0p02_Mg_N": 8.655565182555884,
+      "p1_csv_cot_inferred_mass_mean_kg": 44.11603049212989,
+      "p1_csv_cot_inferred_mass_max_abs_diff_kg": 7.105427357601002e-15
+    },
+    {
+      "condition_id": "M4",
+      "xml_sha256": "e6a62cebcc6225fb9336a4ccfaa7ef79cf0dbd46c64d7c1bd9e6985fb54d755e",
+      "compiled_mj_getTotalmass_kg": 44.11603049212989,
+      "sum_body_mass_1_to_n_kg": 44.11603049212988,
+      "p0_static_csv_mass_kg": 44.11603049212988,
+      "gravity_mps2": 9.81,
+      "compiled_Mg_N": 432.77825912779423,
+      "env_contact_rec_body_weight_N": 432.77825912779423,
+      "env_touchdown_0p05_Mg_N": 21.638912956389714,
+      "env_liftoff_0p02_Mg_N": 8.655565182555884,
+      "p1_csv_cot_inferred_mass_mean_kg": 44.11603049212989,
+      "p1_csv_cot_inferred_mass_max_abs_diff_kg": 7.105427357601002e-15
+    },
+    {
+      "condition_id": "M5",
+      "xml_sha256": "35dc58decb05f566027cb2941f8ed159cdbd5460a247b929af326df72264c012",
+      "compiled_mj_getTotalmass_kg": 44.11603049212989,
+      "sum_body_mass_1_to_n_kg": 44.11603049212988,
+      "p0_static_csv_mass_kg": 44.11603049212988,
+      "gravity_mps2": 9.81,
+      "compiled_Mg_N": 432.77825912779423,
+      "env_contact_rec_body_weight_N": 432.77825912779423,
+      "env_touchdown_0p05_Mg_N": 21.638912956389714,
+      "env_liftoff_0p02_Mg_N": 8.655565182555884,
+      "p1_csv_cot_inferred_mass_mean_kg": 44.11603049212989,
+      "p1_csv_cot_inferred_mass_max_abs_diff_kg": 7.105427357601002e-15
+    }
+  ],
+  "m0_body_masses": [
+    {
+      "body_id": 1,
+      "body_name": "torso",
+      "mass_kg": 8.907462370478262
+    },
+    {
+      "body_id": 2,
+      "body_name": "lwaist",
+      "mass_kg": 2.261946710584651
+    },
+    {
+      "body_id": 3,
+      "body_name": "pelvis",
+      "mass_kg": 6.616194128460103
+    },
+    {
+      "body_id": 4,
+      "body_name": "right_thigh",
+      "mass_kg": 4.751750928806242
+    },
+    {
+      "body_id": 5,
+      "body_name": "right_shin",
+      "mass_kg": 2.7556961671836424
+    },
+    {
+      "body_id": 6,
+      "body_name": "right_foot",
+      "mass_kg": 1.7671458676442586
+    },
+    {
+      "body_id": 7,
+      "body_name": "left_thigh",
+      "mass_kg": 4.751750928806242
+    },
+    {
+      "body_id": 8,
+      "body_name": "left_shin",
+      "mass_kg": 2.7556961671836424
+    },
+    {
+      "body_id": 9,
+      "body_name": "left_foot",
+      "mass_kg": 1.7671458676442586
+    },
+    {
+      "body_id": 10,
+      "body_name": "right_upper_arm",
+      "mass_kg": 1.6610804848382084
+    },
+    {
+      "body_id": 11,
+      "body_name": "right_lower_arm",
+      "mass_kg": 1.2295401928310803
+    },
+    {
+      "body_id": 12,
+      "body_name": "left_upper_arm",
+      "mass_kg": 1.6610804848382084
+    },
+    {
+      "body_id": 13,
+      "body_name": "left_lower_arm",
+      "mass_kg": 1.2295401928310803
+    }
+  ]
+}

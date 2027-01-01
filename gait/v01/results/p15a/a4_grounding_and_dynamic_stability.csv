@@ -1,0 +1,5 @@
+foot_variant_id,obs_dim,act_dim,grounded_root_z_m,initial_sole_floor_dist_mm,initial_bilateral_grf_confirmed,initial_max_left_grf_n,initial_max_right_grf_n,unactuated_2000phys_warnings,unactuated_2000phys_nonfinite,unactuated_2000phys_fell_uncontrolled,unactuated_2000phys_fall_time_s,rand_750phys_warnings,rand_750phys_nonfinite,rand_750phys_fell_uncontrolled,rand_750phys_fall_time_s,rand_750ctrl_11250phys_warnings,rand_750ctrl_11250phys_nonfinite,rand_750ctrl_uncontrolled_falls_logged_separately,numerical_stability_pass
+B0,62,17,1.293,0.2497,True,229.02,228.99,0,False,True,0.5710000000000001,0,False,True,0.492,0,False,24,True
+B1-L,62,17,1.298475,0.25,True,169.74,169.58,0,False,True,0.499,0,False,True,0.68,0,False,19,True
+S-A,74,21,1.293,0.25,True,227.37,227.31,0,False,True,0.561,0,False,True,0.269,0,False,28,True
+B1,74,21,1.298475,0.25,True,35.32,35.24,0,False,True,0.667,0,False,True,0.318,0,False,24,True

@@ -512,13 +512,13 @@ def run_full_p1_evaluation(
     checkpoint_dir_pattern: str = "p1_M1_seed{seed}",
     body_spec: dict[str, Any] | None = None,
     body_variant_id: str | None = None,
+    foot_variant_id: str | None = None,
     allow_body_transfer: bool = False,
 ) -> dict[str, Any]:
     """Run complete P1 cross-condition evaluation across all trained seeds and M0..M5.
 
-    Enforces Strict body matching by default (auto-restoring the checkpoint's body variant and
-    rejecting explicit mismatches). Cross-body Transfer requires allow_body_transfer=True and
-    records immutable training-source and evaluation-target provenance separately.
+    Enforces Strict body and foot matching by default (auto-restoring the checkpoint's body/foot
+    variant and rejecting explicit mismatches; cross-dimension 17<->21 zero-padding is always rejected).
     """
     t0 = time.perf_counter()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -550,6 +550,7 @@ def run_full_p1_evaluation(
             ckpt_meta,
             requested_body_spec=body_spec,
             requested_body_variant_id=body_variant_id,
+            requested_foot_variant_id=foot_variant_id,
             allow_body_transfer=allow_body_transfer,
             cfg=cfg,
         )
@@ -558,6 +559,9 @@ def run_full_p1_evaluation(
         eval_vid = body_ctx["eval_body_variant_id"]
         eval_spec = body_ctx["eval_body_spec"]
         eval_spec_json = body_ctx["eval_body_spec_json"]
+        eval_fid = body_ctx["eval_foot_variant_id"]
+        train_rid = body_ctx["train_reward_id"]
+        train_lam = body_ctx["train_flight_penalty_lambda"] if train_rid == "R1" else None
         eval_xml_hashes_by_cond: dict[str, str] = {}
 
         # 1. Closed-loop frozen-controller evaluation across M0..M5 with paired eval_seeds 100..109
@@ -567,6 +571,9 @@ def run_full_p1_evaluation(
                 cfg=cfg,
                 body_spec=eval_spec,
                 body_variant_id=eval_vid,
+                foot_variant_id=eval_fid,
+                reward_id=train_rid,
+                flight_penalty_lambda=train_lam,
             )
             eval_xml_hashes_by_cond[cond_id] = env.xml_sha256
             for s_eval in eval_seeds:
@@ -589,7 +596,7 @@ def run_full_p1_evaluation(
                         npz_path,
                         extra_meta={
                             "series_id": "gait-v01",
-                            "base_id": "B0",
+                            "base_id": eval_fid,
                             "body_eval_mode": body_ctx["body_eval_mode"],
                             "train_seed": int(s_train),
                             "selected_update_idx": int(ckpt_meta["update_idx"]),
@@ -597,10 +604,13 @@ def run_full_p1_evaluation(
                             "train_body_variant_id": body_ctx["train_body_variant_id"],
                             "train_body_spec_json": body_ctx["train_body_spec_json"],
                             "train_body_provenance": body_ctx["train_body_provenance"],
+                            "train_foot_variant_id": body_ctx["train_foot_variant_id"],
+                            "train_reward_id": train_rid,
                             "train_xml_sha256": body_ctx["train_xml_sha256"],
                             "eval_condition": cond_id,
                             "eval_body_variant_id": eval_vid,
                             "eval_body_spec_json": eval_spec_json,
+                            "eval_foot_variant_id": eval_fid,
                             "eval_xml_sha256": env.xml_sha256,
                             "eval_seed": int(s_eval),
                             "is_gait_candidate": bool(ep_m.is_gait_candidate),
@@ -620,18 +630,21 @@ def run_full_p1_evaluation(
 
                 ep_row = {
                     "series_id": "gait-v01",
-                    "base_id": "B0",
+                    "base_id": eval_fid,
                     "body_eval_mode": body_ctx["body_eval_mode"],
                     "train_condition": body_ctx["train_condition"],
                     "train_body_variant_id": body_ctx["train_body_variant_id"],
                     "train_body_spec_json": body_ctx["train_body_spec_json"],
                     "train_body_provenance": body_ctx["train_body_provenance"],
+                    "train_foot_variant_id": body_ctx["train_foot_variant_id"],
+                    "train_reward_id": train_rid,
                     "train_xml_sha256": body_ctx["train_xml_sha256"],
                     "train_seed": int(s_train),
                     "selected_update_idx": int(ckpt_meta["update_idx"]),
                     "eval_condition": cond_id,
                     "eval_body_variant_id": eval_vid,
                     "eval_body_spec_json": eval_spec_json,
+                    "eval_foot_variant_id": eval_fid,
                     "eval_xml_sha256": env.xml_sha256,
                     "eval_seed": int(s_eval),
                     **dataclasses.asdict(ep_m),
@@ -651,9 +664,12 @@ def run_full_p1_evaluation(
                 "train_body_variant_id": body_ctx["train_body_variant_id"],
                 "train_body_spec": body_ctx["train_body_spec"],
                 "train_body_provenance": body_ctx["train_body_provenance"],
+                "train_foot_variant_id": body_ctx["train_foot_variant_id"],
+                "train_reward_id": train_rid,
                 "train_xml_sha256": body_ctx["train_xml_sha256"],
                 "eval_body_variant_id": eval_vid,
                 "eval_body_spec": eval_spec,
+                "eval_foot_variant_id": eval_fid,
                 "eval_xml_sha256_by_condition": eval_xml_hashes_by_cond,
             }
         )
@@ -675,6 +691,9 @@ def run_full_p1_evaluation(
             prefer_steady_window=True,
             body_spec=eval_spec,
             body_variant_id=eval_vid,
+            foot_variant_id=eval_fid,
+            reward_id=train_rid,
+            flight_penalty_lambda=train_lam,
         )
         rep = run_open_loop_torque_replay_detailed(
             seg["base_init_qpos_24"],
@@ -690,6 +709,7 @@ def run_full_p1_evaluation(
             zero_pad_start_abs_s=seg["zero_pad_start_abs_s"],
             body_spec=eval_spec,
             body_variant_id=eval_vid,
+            foot_variant_id=eval_fid,
         )
         for r in rep["condition_rows"]:
             all_openloop_rows.append(
@@ -700,6 +720,7 @@ def run_full_p1_evaluation(
                     "train_body_variant_id": body_ctx["train_body_variant_id"],
                     "train_body_spec_json": body_ctx["train_body_spec_json"],
                     "train_body_provenance": body_ctx["train_body_provenance"],
+                    "train_foot_variant_id": body_ctx["train_foot_variant_id"],
                     "train_xml_sha256": body_ctx["train_xml_sha256"],
                     **r,
                 }
@@ -709,6 +730,7 @@ def run_full_p1_evaluation(
                 "train_seed": int(s_train),
                 "body_eval_mode": body_ctx["body_eval_mode"],
                 "train_body_variant_id": body_ctx["train_body_variant_id"],
+                "train_foot_variant_id": body_ctx["train_foot_variant_id"],
                 "train_xml_sha256": body_ctx["train_xml_sha256"],
                 **rep["interaction_summary"],
             }
@@ -989,6 +1011,7 @@ def run_full_p1_evaluation(
                 seed_eval=int(eval_seeds[0]),
                 body_spec=v_bctx["eval_body_spec"],
                 body_variant_id=v_bctx["eval_body_variant_id"],
+                foot_variant_id=v_bctx["eval_foot_variant_id"],
             )
             v_info["video_file"] = mp4_p.name
             v_info.pop("video_path", None)
@@ -997,6 +1020,7 @@ def run_full_p1_evaluation(
                     "train_seed": best_video_seed,
                     "condition_id": v_cond,
                     "train_body_variant_id": v_bctx["train_body_variant_id"],
+                    "train_foot_variant_id": v_bctx["train_foot_variant_id"],
                     "train_xml_sha256": v_bctx["train_xml_sha256"],
                     **v_info,
                 }
@@ -1017,7 +1041,7 @@ def run_full_p1_evaluation(
 
     eval_summary = {
         "series_id": "gait-v01",
-        "base_id": "B0",
+        "base_id": selected_ckpt_records[0]["eval_foot_variant_id"] if selected_ckpt_records else "B0",
         "experiment_phase": "P1_frozen_M1_controller_cross_condition_transfer",
         "allow_body_transfer": bool(allow_body_transfer),
         "train_seeds": [int(s) for s in train_seeds],
@@ -1046,6 +1070,7 @@ def main() -> None:
     parser.add_argument("--checkpoint-dir-pattern", type=str, default="p1_M1_seed{seed}")
     parser.add_argument("--body-variant-id", type=str, default=None)
     parser.add_argument("--body-spec", type=json.loads, default=None)
+    parser.add_argument("--foot-variant-id", type=str, default=None)
     parser.add_argument("--allow-body-transfer", action="store_true")
     parser.add_argument("--no-video", action="store_true")
     args = parser.parse_args()
@@ -1059,6 +1084,7 @@ def main() -> None:
         checkpoint_dir_pattern=args.checkpoint_dir_pattern,
         body_spec=args.body_spec,
         body_variant_id=args.body_variant_id,
+        foot_variant_id=args.foot_variant_id,
         allow_body_transfer=args.allow_body_transfer,
     )
     print(
