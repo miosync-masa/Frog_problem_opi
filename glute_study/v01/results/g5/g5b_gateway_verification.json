@@ -1,0 +1,93 @@
+{
+  "phase": "G5-B_Gateway",
+  "checks": {
+    "1_coordinate_and_kinematic_identities": {
+      "pass": true,
+      "base_pos_diff_vs_stage2_m": 1.3877787807814457e-17,
+      "base_vel_fd_err_mps": 1.7772255889170196e-10,
+      "base_acc_fd_err_mps2": 4.1365780040214517e-07,
+      "vectorized_projection_parity_err_m": 0.0,
+      "pelvis_so3_orthogonality_err": 4.440892098500626e-15,
+      "pelvis_so3_det_err": 6.661338147750939e-15,
+      "quat_vs_rotmat_err": 1.9984014443252818e-15,
+      "proper_acc_identity_err_mps2": 4.263256414560601e-13,
+      "hip_flexion_sign_identity_err_deg": 0.0
+    },
+    "2_static_1g_and_no_gravity_double_counting": {
+      "pass": true,
+      "L1_vs_Stage1_eq_max_diff_m": 6.290550476351076e-10,
+      "L1_total_Fz_n": -10.124052595561942,
+      "L1_expected_weight_n": -10.124052593316492,
+      "L1_gravity_balance_err_n": 2.245450048121711e-09,
+      "L1_50step_static_drift_mm": 2.4444659629807575e-09,
+      "L3_a0p75_vs_Stage2_eq_max_diff_m": 2.7755575615628914e-17,
+      "L3_total_Fz_n": -10.957221713729597,
+      "L3_expected_weight_n": -10.957221686995663,
+      "L3_gravity_balance_err_n": 2.673393417751413e-08,
+      "L3_50step_static_drift_mm": 3.0048319388242817e-10
+    },
+    "3_rigid_body_motion_invariance": {
+      "pass": true,
+      "constant_velocity_galilean_diff_mm": 0.0,
+      "freefall_0g_max_u_s_rms_mm": 3.3074171202923467e-12,
+      "freefall_0g_max_strain_energy_j": -6.730626354769018e-18,
+      "tilted_so3_world_weight_balance_err_n": 1.0489300266020665e-09
+    },
+    "4_g4_periodic_excitation_parity": {
+      "pass": true,
+      "freq_hz": 3.6,
+      "amp_z_mps2": 6.0,
+      "max_central_disp_diff_mm": 1.3964414277700676e-06,
+      "max_total_reaction_force_diff_n": 3.5734531134146152e-06,
+      "max_dissipation_diff_j": 1.753747413957285e-08
+    },
+    "5_timestep_sensitivity_seed0_M1": {
+      "pass": true,
+      "rel_diff_u_s_rms_1ms_vs_0p5ms": 0.0003355389896647372,
+      "rel_diff_f_pelvis_rms_1ms_vs_0p5ms": 0.0021121394246069606,
+      "energy_res_max_abs_j_2ms": 0.024219779274069708,
+      "energy_res_max_abs_j_1ms": 0.015596170194552172,
+      "energy_res_max_abs_j_0p5ms": 0.014320109652423696,
+      "j_min_1ms": 0.13744776866881325
+    },
+    "6_onset_connection_seed0_M1": {
+      "pass": true,
+      "post_2p160s_u_s_rms_full_from_t0_mm": 36.61659650575935,
+      "post_2p160s_u_s_rms_instant_onset_mm": 36.6582288997268,
+      "post_2p160s_u_s_rms_50ms_ramp_mm": 36.156673851118356,
+      "rel_diff_instant_vs_full_from_t0": 0.0011369815313366396,
+      "rel_diff_50ms_ramp_vs_full_from_t0": 0.012560497111430077,
+      "onset_peak_f_pelvis_instant_n": 52.6489407479684,
+      "onset_peak_f_pelvis_50ms_ramp_n": 52.16818974090768
+    },
+    "7_interp_diff_filter_sensitivity_seed0_M1": {
+      "pass": true,
+      "rel_diff_cubic_vs_linear_0p5ms_u_s_rms": 5.3753372700585866e-05,
+      "rel_diff_fd1ms_vs_exact_rne_u_s_rms": 0.024831851560049554,
+      "rel_diff_lp40hz_vs_unfiltered_u_s_rms": 0.002550905337885844,
+      "rel_diff_lp15hz_vs_unfiltered_dyn_u_s_rms": 0.014579066976359202,
+      "note": "15 Hz low-pass removes B0's 21.97 Hz 2nd impact harmonic and high-frequency foot-strike content, demonstrating why G5-B uses unfiltered analytical RNE 1 ms kinematics and separates 1-7 Hz from 11.23/21.97 Hz in spectral analysis."
+    }
+  },
+  "verdict": "PASS",
+  "selected_g5b_protocol": {
+    "dt_s": 0.001,
+    "steady_window_s": [
+      2.01,
+      4.06
+    ],
+    "pure_steady_spectral_window_s": [
+      2.06,
+      4.06
+    ],
+    "window_length_tw_s": 2.0,
+    "freq_resolution_df_hz": 0.5,
+    "onset_ramp_s": 0.05,
+    "tol_force_n": 2e-05,
+    "projection_stride": 5,
+    "interp_mode": "linear",
+    "acceleration_mode": "exact_rne",
+    "lowpass_cutoff_hz": null,
+    "rationale": "dt=1.0 ms matches MuJoCo native 1 ms physics sampling (0.034% u_s RMS difference vs dt=0.5 ms); 50 ms C1 cosine onset ramp over [2.010, 2.060] s followed by 2.000 s pure un-ramped common valid P1 steady locomotion interval [2.060, 4.060] s (matching P1's 2.010 s steady replay horizon, ~22.5 B0 foot-impact cycles, exact spectral resolution df = 0.5000 Hz, ENBW = 0.7500 Hz); tol_force_n = 2.0e-5 N matches 1.0e-6 N to 0.001% (0.0004 mm) with 0.063% relative energy residual."
+  }
+}
